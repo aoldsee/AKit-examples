@@ -116,8 +116,8 @@ public final class SimWorld implements AutoCloseable {
     }
     totalCurrentAmps = total;
 
-    // Counting amp-hours drawn is how the battery runs down over a match. An 18 Ah battery at a
-    // 50 A average loses about 12% of its charge in a 2.5 minute match.
+    // Counting amp-hours drawn is how the battery runs down over a match. At a 50 A average, a
+    // 2.5 minute match uses about 2 Ah, close to a quarter of Battery.MATCH_CAPACITY_AH.
     battery.draw(total, dt);
     ampHoursUsed = battery.getAmpHoursUsed();
     stateOfCharge = battery.getStateOfCharge();

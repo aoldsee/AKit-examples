@@ -251,8 +251,8 @@ public final class DriveConstants {
    * brownouts.
    *
    * <p>The cost of a lower limit is a slower launch. See
-   * DriveSimTest.hardAccelerationDoesNotBrownOut, and try Battery.RESISTANCE_OHMS = 0.030 (worn) or
-   * a half-charged new Battery(18.0, 0.5).
+   * DriveSimTest.hardAccelerationDoesNotBrownOut, and try Battery.BATTERY_RESISTANCE_OHMS = 0.022
+   * (worn) or a half-charged new Battery(Battery.MATCH_CAPACITY_AH, 0.5).
    */
   public static final double DRIVE_SUPPLY_CURRENT_LIMIT_AMPS = 40.0;
 

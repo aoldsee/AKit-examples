@@ -13,14 +13,44 @@ public final class Battery {
   public static final double EMPTY_VOLTS = 11.8;
 
   /**
-   * Battery plus main breaker, wiring, and connectors, in ohms. This is WPILib's default. A worn
-   * battery or a loose connector raises it, and even a few extra milliohms matter at 300 A. Real
-   * batteries also gain resistance as they empty; this model keeps it fixed.
+   * The battery's own resistance, in ohms. The MK ES17-12 datasheet lists about 12 milliohms, but
+   * measures it at 1 kHz, which leaves out some of the slower sag under a steady load, so a real
+   * one under load reads a little higher. A worn battery reads higher still.
+   *
+   * The same datasheet rates the battery for only 270 A for 5 seconds.
    */
-  public static final double RESISTANCE_OHMS = 0.020;
+  public static final double BATTERY_RESISTANCE_OHMS = 0.012;
+
+  /**
+   * Main breaker, wiring, and connectors, in ohms. A rough figure, chosen so the total matches
+   * WPILib's default of 20 milliohms.
+   */
+  public static final double WIRING_RESISTANCE_OHMS = 0.008;
+
+  /**
+   * Everything between the battery's chemistry and the robot's electronics, in ohms. Real batteries
+   * also gain resistance as they empty; this model keeps it fixed.
+   */
+  public static final double RESISTANCE_OHMS = BATTERY_RESISTANCE_OHMS + WIRING_RESISTANCE_OHMS;
 
   /** Steady draw from the controller, radio, cameras, and sensors. A rough estimate. */
   public static final double BASE_LOAD_AMPS = 3.0;
+
+  /**
+   * The ES17-12's rated capacity, amp-hours. That rating is for a gentle 0.9 A draw over 20 hours,
+   * which no robot comes close to.
+   */
+  public static final double RATED_CAPACITY_AH = 18.0;
+
+  /**
+   * What the battery actually delivers at match-like currents, amp-hours. Use this when simulating
+   * charge. The ES17-12 datasheet's discharge table gives 8.5 Ah at 51 A and 10.2 Ah at 41 A, so
+   * about 9 Ah at a 50 A average.
+   *
+   * <p>One number is a simplification. The datasheet only tests steady draws, so this is a fair
+   * figure for average use, not for a single hard push.
+   */
+  public static final double MATCH_CAPACITY_AH = 9.0;
 
   /**
    * SystemCore's default brownout thresholds. Below BROWNOUT_VOLTS the robot browns out, and it
@@ -50,11 +80,9 @@ public final class Battery {
   }
 
   /**
-   * @param capacityAh amp-hours when full. FRC batteries are rated 18 Ah, but at a gentle 20-hour
-   *     discharge; at robot currents a real one gives noticeably less (Peukert's Law, which we
-   *     could model but is itself only really useful in estimating constant current draw, not the
-   *     extremely spiky FRC usual), so this model is quite optimistic. Double.POSITIVE_INFINITY
-   *     never runs down.
+   * @param capacityAh amp-hours when full. Usually MATCH_CAPACITY_AH; RATED_CAPACITY_AH runs down
+   *     about half as fast as a real battery under robot loads. Double.POSITIVE_INFINITY never runs
+   *     down.
    * @param startingCharge how charged it is to begin with, from 0 (flat) to 1 (full)
    */
   public Battery(double capacityAh, double startingCharge) {

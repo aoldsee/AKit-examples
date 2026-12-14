@@ -1,19 +1,20 @@
 package first.robot.subsystems.drive;
 
+import static org.wpilib.units.Units.Volts;
+
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.DoubleUnaryOperator;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.filter.SlewRateLimiter;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.math.util.Units;
-import org.wpilib.sysid.SysIdRoutineLog;
 import org.wpilib.system.Timer;
 
 /**
@@ -36,19 +37,10 @@ public final class DriveCharacterization {
 
   private static final double WHEEL_RADIUS_RAMP_RATE = 0.05;
 
-  // SysId test parameters, matching WPILib's SysIdRoutine defaults. Volts/s, volts, seconds.
-  private static final double SYSID_RAMP_RATE = 1.0;
-  private static final double SYSID_STEP_VOLTAGE = 7.0;
-  private static final double SYSID_TIMEOUT = 10.0;
-  // Seconds at zero output before each test so the modules finish turning straight.
+  // Seconds at zero output before each SysId test so the modules finish turning straight.
   private static final double SYSID_SETTLE_TIME = 1.0;
 
   private static final String SYSID_STATE_KEY = "Drive/SysIdState";
-
-  public enum SysIdDirection {
-    FORWARD,
-    REVERSE
-  }
 
   private DriveCharacterization() {}
 
@@ -90,7 +82,7 @@ public final class DriveCharacterization {
                 coroutine.yield();
               }
             })
-        .whenCanceled(
+        .whenExited(
             () -> {
               if (velocitySamples.size() < 2) {
                 System.out.println("Drive FF characterization canceled before collecting data.");
@@ -130,18 +122,22 @@ public final class DriveCharacterization {
                 if (!state.started && timer.hasElapsed(1.0)) {
                   state.started = true;
                   state.startPositions = drive.getWheelRadiusCharacterizationPositions();
-                  state.lastAngle = drive.getRotation();
+                  state.lastAngle = drive.getGyroYaw();
                   state.gyroDelta = 0.0;
                 } else if (state.started) {
-                  var rotation = drive.getRotation();
+                  var rotation = drive.getGyroYaw();
                   state.gyroDelta += Math.abs(rotation.minus(state.lastAngle).getRadians());
                   state.lastAngle = rotation;
                 }
                 coroutine.yield();
               }
             })
-        .whenCanceled(
+        .whenExited(
             () -> {
+              if (!drive.isGyroConnected()) {
+                System.out.println("Wheel radius not measured: the gyro was disconnected.");
+                return;
+              }
               if (!state.started) {
                 System.out.println(
                     "Wheel radius characterization canceled before collecting data.");
@@ -157,56 +153,45 @@ public final class DriveCharacterization {
    * fit. Load the AdvantageKit log into the SysId tool and pick {@code Drive/SysIdState} as the
    * test state.
    */
-  public static Command sysIdQuasistatic(Drive drive, SysIdDirection direction) {
-    boolean forward = direction == SysIdDirection.FORWARD;
-    return sysIdTest(
-        drive,
-        forward
-            ? SysIdRoutineLog.State.QUASISTATIC_FORWARD
-            : SysIdRoutineLog.State.QUASISTATIC_REVERSE,
-        t -> (forward ? 1 : -1) * SYSID_RAMP_RATE * t);
+  public static Command sysIdQuasistatic(Drive drive, SysIdRoutine.Direction direction) {
+    return withSettle(drive, sysIdRoutine(drive).quasistatic(direction));
   }
 
   /** SysId dynamic test: a voltage step, so the acceleration response gives kA. */
-  public static Command sysIdDynamic(Drive drive, SysIdDirection direction) {
-    boolean forward = direction == SysIdDirection.FORWARD;
-    return sysIdTest(
-        drive,
-        forward ? SysIdRoutineLog.State.DYNAMIC_FORWARD : SysIdRoutineLog.State.DYNAMIC_REVERSE,
-        t -> (forward ? 1 : -1) * SYSID_STEP_VOLTAGE);
+  public static Command sysIdDynamic(Drive drive, SysIdRoutine.Direction direction) {
+    return withSettle(drive, sysIdRoutine(drive).dynamic(direction));
   }
 
   /**
-   * Shared body of the SysId tests. WPILib's SysIdRoutine is built on Commands v2, so this does the
-   * same thing as a v3 coroutine. AdvantageKit already logs the voltage, position, and velocity
-   * inputs SysId needs; only the test state is recorded here.
+   * WPILib's default ramp, step, and timeout. AdvantageKit already logs the voltage, position, and
+   * velocity inputs SysId needs, so the routine's own motor log is empty and only the test state is
+   * recorded.
    */
-  private static Command sysIdTest(
-      Drive drive, SysIdRoutineLog.State state, DoubleUnaryOperator voltageAtTime) {
-    return drive
-        .run(
-            coroutine -> {
-              var timer = Timer.createStarted();
-              while (!timer.hasElapsed(SYSID_SETTLE_TIME)) {
-                drive.runCharacterization(0.0);
-                Logger.recordOutput(SYSID_STATE_KEY, SysIdRoutineLog.State.NONE.toString());
-                coroutine.yield();
-              }
+  private static SysIdRoutine sysIdRoutine(Drive drive) {
+    return new SysIdRoutine(
+        new SysIdRoutine.Config(
+            SysIdRoutine.Config.DEFAULT_RAMP_RATE,
+            SysIdRoutine.Config.DEFAULT_STEP_VOLTAGE,
+            SysIdRoutine.Config.DEFAULT_TIMEOUT,
+            state -> Logger.recordOutput(SYSID_STATE_KEY, state.toString())),
+        new SysIdRoutine.SysIdMechanism(
+            voltage -> drive.runCharacterization(voltage.in(Volts)), null, drive, "Drive"));
+  }
 
-              timer.restart();
-              while (!timer.hasElapsed(SYSID_TIMEOUT)) {
-                drive.runCharacterization(voltageAtTime.applyAsDouble(timer.get()));
-                Logger.recordOutput(SYSID_STATE_KEY, state.toString());
-                coroutine.yield();
-              }
-
-              drive.runCharacterization(0.0);
-              Logger.recordOutput(SYSID_STATE_KEY, SysIdRoutineLog.State.NONE.toString());
-            })
-        // Without this the log would show the test still running after a cancel.
-        .whenCanceled(
-            () -> Logger.recordOutput(SYSID_STATE_KEY, SysIdRoutineLog.State.NONE.toString()))
-        .named("Drive.SysId[" + state + "]");
+  // The routine starts driving right away, before the modules have turned straight.
+  private static Command withSettle(Drive drive, Command test) {
+    var settle =
+        drive
+            .run(
+                coroutine -> {
+                  var timer = Timer.createStarted();
+                  while (!timer.hasElapsed(SYSID_SETTLE_TIME)) {
+                    drive.runCharacterization(0.0);
+                    coroutine.yield();
+                  }
+                })
+            .named("Drive.SysIdSettle");
+    return Command.sequence(settle, test).named("Drive." + test.name());
   }
 
   /**

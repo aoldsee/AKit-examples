@@ -8,6 +8,7 @@ import first.robot.subsystems.intake.Intake;
 import org.wpilib.command3.Command;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.units.Units;
+import org.wpilib.units.measure.Time;
 
 /**
  * Autonomous routines built from the mechanisms' own commands.
@@ -28,6 +29,11 @@ public final class Autos {
 
   // Forward speed, sideways speed (m/s), and turning speed (rad/s), in the robot's own frame.
   private static final ChassisVelocities FORWARD_1_MPS = new ChassisVelocities(1.0, 0.0, 0.0);
+
+  // Alignment only finishes once the robot is within a couple of centimeters and nearly stopped,
+  // and noisy vision on a real field can keep it from ever getting there. After this long the
+  // routine moves on from wherever the robot ended up instead of using up the rest of auto.
+  private static final Time ALIGN_TIMEOUT = Units.Seconds.of(3.0);
 
   /** Sits still. The safe default. */
   public static Command none(Drive drive) {
@@ -64,7 +70,8 @@ public final class Autos {
     return Command.noRequirements(
             coroutine ->
                 coroutine.awaitAll(
-                    DriveCommands.alignToNearestTag(drive), arm.goTo(ArmConstants.HORIZONTAL_RAD)))
+                    DriveCommands.alignToNearestTag(drive).withTimeout(ALIGN_TIMEOUT),
+                    arm.goTo(ArmConstants.HORIZONTAL_RAD)))
         .named("Auto.AlignWhileRaisingArm");
   }
 
@@ -73,7 +80,8 @@ public final class Autos {
     return Command.noRequirements(
             coroutine -> {
               coroutine.awaitAll(
-                  DriveCommands.alignToNearestTag(drive), arm.goTo(ArmConstants.HORIZONTAL_RAD));
+                  DriveCommands.alignToNearestTag(drive).withTimeout(ALIGN_TIMEOUT),
+                  arm.goTo(ArmConstants.HORIZONTAL_RAD));
               coroutine.await(intake.eject());
               coroutine.await(arm.goTo(ArmConstants.STOWED_RAD));
             })

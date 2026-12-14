@@ -26,7 +26,7 @@ One limit on that: a measured drive kA covers everything that has to speed up, i
 
 In the SysId tool, pick `RealOutputs/Drive/SysIdState` as the test state, and one module's `Drive/Module0/DriveAppliedVolts`, `DrivePositionRad`, and `DriveVelocityRadPerSec` as the data. Those are in radians of wheel rotation, so SysId reports kV in volts per (radian/s) and kA in volts per (radian/s²). The constants here are per wheel *rotation*, so multiply kV and kA by 2π before putting them in. kS needs no change.
 
-Treat the first moment of the dynamic tests with suspicion. A 7 V step from a standstill asks for far more current than the current limits allow, so the start of the run shows the limits, not the motor's natural response. On a real robot with worn tread, that much push can also slip the wheels. If kA looks off, lower `SYSID_STEP_VOLTAGE` in `DriveCharacterization.java`.
+Treat the first moment of the dynamic tests with suspicion. A 7 V step from a standstill asks for far more current than the current limits allow, so the start of the run shows the limits, not the motor's natural response. On a real robot with worn tread, that much push can also slip the wheels. If kA looks off, lower the step voltage in `DriveCharacterization.sysIdRoutine`.
 
 ### Characterizing another mechanism
 
@@ -38,7 +38,7 @@ There's no ready-made routine for the arm. Writing one is a good project, and ev
 4. Run four tests: a slow voltage ramp each way (quasistatic: speed follows voltage, which gives kS and kV) and a sudden voltage step each way (dynamic: the speed-up gives kA).
 5. Stop before anything breaks. An arm has hard stops, so end each test when it nears a soft limit.
 
-`DriveCharacterization.sysIdTest` is a template: copy it, call `arm.setVoltage` instead of the drive, check the angle each loop, and add the four tests to the auto chooser. In the SysId tool, choose the **Arm** mechanism type; it fits kG along with the rest, and needs the angle to read 0 at horizontal.
+WPILib's `SysIdRoutine` handles steps 1, 3 and 4. `DriveCharacterization.sysIdRoutine` shows how to set one up: copy it, pass `arm.setVoltage` as the drive callback and the arm as the mechanism, end each test early near a soft limit (`Command.sequence(test).until(...)`), and add the four tests to the auto chooser. In the SysId tool, choose the **Arm** mechanism type; it fits kG along with the rest, and needs the angle to read 0 at horizontal.
 
 For a quick estimate of the arm's kS and kG without SysId: hold the arm horizontal, then slowly raise the voltage until it just starts moving up (call that V_up), and slowly lower it until it just starts moving down (V_down). Gravity is the middle of the two and friction is half the gap: kG = (V_up + V_down) / 2 and kS = (V_up − V_down) / 2.
 

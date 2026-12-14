@@ -12,7 +12,6 @@ import first.robot.subsystems.arm.ArmIOTalonFXSim;
 import first.robot.subsystems.arm.ArmSim;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.DriveCharacterization;
-import first.robot.subsystems.drive.DriveCharacterization.SysIdDirection;
 import first.robot.subsystems.drive.DriveCommands;
 import first.robot.subsystems.drive.DriveConstants;
 import first.robot.subsystems.drive.DriveSystemsCheck;
@@ -38,6 +37,7 @@ import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Trigger;
+import org.wpilib.command3.sysid.SysIdRoutine.Direction;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.math.geometry.Pose2d;
 
@@ -226,16 +226,16 @@ public class RobotContainer {
         DriveCharacterization.wheelRadiusCharacterization(drive));
     autoChooser.add(
         "Drive SysId (Quasistatic Forward)",
-        DriveCharacterization.sysIdQuasistatic(drive, SysIdDirection.FORWARD));
+        DriveCharacterization.sysIdQuasistatic(drive, Direction.FORWARD));
     autoChooser.add(
         "Drive SysId (Quasistatic Reverse)",
-        DriveCharacterization.sysIdQuasistatic(drive, SysIdDirection.REVERSE));
+        DriveCharacterization.sysIdQuasistatic(drive, Direction.REVERSE));
     autoChooser.add(
         "Drive SysId (Dynamic Forward)",
-        DriveCharacterization.sysIdDynamic(drive, SysIdDirection.FORWARD));
+        DriveCharacterization.sysIdDynamic(drive, Direction.FORWARD));
     autoChooser.add(
         "Drive SysId (Dynamic Reverse)",
-        DriveCharacterization.sysIdDynamic(drive, SysIdDirection.REVERSE));
+        DriveCharacterization.sysIdDynamic(drive, Direction.REVERSE));
   }
 
   public Command getAutonomousCommand() {

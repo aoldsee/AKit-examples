@@ -166,17 +166,16 @@ task(eventDeploy) {
             def commitMessage = "Update at '${new Date().toString()}'"
 
             if (branch.startsWith(branchPrefix)) {
-                exec {
+                // Project.exec was removed in Gradle 9; providers.exec is the replacement.
+                providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'add', '-A'
-                }
-                exec {
+                    commandLine 'git', 'add', '-A'
+                }.result.get()
+                providers.exec {
                     workingDir(projectDir)
-                    executable 'git'
-                    args 'commit', '-m', commitMessage
+                    commandLine 'git', 'commit', '-m', commitMessage
                     ignoreExitValue = true
-                }
+                }.result.get()
 
                 println "Committed to branch: '$branch'"
                 println "Commit message: '$commitMessage'"

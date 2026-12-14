@@ -9,8 +9,11 @@ import first.robot.subsystems.drive.DriveConstants;
 import first.robot.subsystems.intake.Intake;
 import java.util.function.DoubleSupplier;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandGamepad;
+import org.wpilib.command3.button.RobotModeTriggers;
 import org.wpilib.driverstation.GenericHID.RumbleType;
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.units.Units;
 
 /** Every gamepad button and stick, and what it does. */
@@ -40,81 +43,63 @@ public final class Controls {
   public static void bind(Drive drive, Arm arm, Intake intake) {
     var driver = new CommandGamepad(0);
 
+    // Every button below goes through teleop(), and the sticks read zero outside teleop. Otherwise
+    // the driver could steer during autonomous: an auto that leaves the drive idle (or finishes
+    // early) hands it to the joystick default command, and a button press would cancel the auto's
+    // own commands.
+    //
+    // +x on the field is away from the driver and +y is to the left. A stick's up-down axis is its
+    // y, so the left stick's y feeds the field's x, and its x feeds the field's y. Pushed forward
+    // and pushed left both read negative, so both get flipped. This flip is only about the stick;
+    // flipping for the red alliance is a separate step, in DriveCommands.driverRelativeHeading.
+    DoubleSupplier forward = teleopOnly(() -> -driver.getLeftY());
+    DoubleSupplier left = teleopOnly(() -> -driver.getLeftX());
+    DoubleSupplier turn = teleopOnly(() -> -driver.getRightX());
+
     // Intake and arm: hold a trigger to run the rollers, tap the D-pad to move the arm. Each
     // mechanism's default command runs whenever no button is using it.
     intake.setDefaultCommand(intake.hold());
-    driver.leftTrigger().whileTrue(intake.intake());
-    driver.rightTrigger().whileTrue(intake.eject());
+    teleop(driver.leftTrigger()).whileTrue(intake.intake());
+    teleop(driver.rightTrigger()).whileTrue(intake.eject());
 
     arm.setDefaultCommand(arm.hold());
-    driver.dpadUp().onTrue(arm.goTo(ArmConstants.VERTICAL_RAD));
-    driver.dpadRight().onTrue(arm.goTo(ArmConstants.HORIZONTAL_RAD));
-    driver.dpadDown().onTrue(arm.goTo(ArmConstants.STOWED_RAD));
+    teleop(driver.dpadUp()).onTrue(arm.goTo(ArmConstants.VERTICAL_RAD));
+    teleop(driver.dpadRight()).onTrue(arm.goTo(ArmConstants.HORIZONTAL_RAD));
+    teleop(driver.dpadDown()).onTrue(arm.goTo(ArmConstants.STOWED_RAD));
 
     // The arm limits the driving. Away from its hard stops, only its motor holds the arm up, so a
     // hard start or stop swings it. So: near a stop, no extra limit (infinity); raised, a gentler
     // acceleration. It's a supplier (a function), not a plain number, so the drive commands call
-    // it every loop and see the arm's current state. The stick inputs are lambdas for the same
-    // reason.
+    // it every loop and see the arm's current state. The stick inputs above are suppliers for the
+    // same reason.
     DoubleSupplier driveAccelCap =
         () -> arm.isNearHardStop() ? Double.POSITIVE_INFINITY : DriveConstants.ARM_RAISED_MAX_ACCEL;
 
-    // Joystick driving. +x on the field is away from the driver and +y is to the left. A stick's
-    // up-down axis is its y, so the left stick's y feeds the field's x, and its x feeds the
-    // field's y. Pushed forward and pushed left both read negative, so both get flipped. This flip
-    // is only about the stick; flipping for the red alliance is a separate step, in
-    // DriveCommands.driverRelativeHeading.
-    drive.setDefaultCommand(
-        DriveCommands.joystickDrive(
-            drive,
-            () -> -driver.getLeftY(),
-            () -> -driver.getLeftX(),
-            () -> -driver.getRightX(),
-            driveAccelCap));
+    drive.setDefaultCommand(DriveCommands.joystickDrive(drive, forward, left, turn, driveAccelCap));
 
     // Lock the wheels in an X until the driver moves a stick, then joystick driving takes over.
-    driver
-        .faceLeft()
-        .onTrue(
-            DriveCommands.xLock(
-                drive,
-                () -> -driver.getLeftY(),
-                () -> -driver.getLeftX(),
-                () -> -driver.getRightX()));
+    teleop(driver.faceLeft()).onTrue(DriveCommands.xLock(drive, forward, left, turn));
 
     // Hold to drive robot-relative: stick forward is the robot's own forward instead of away from
     // the driver. Try spinning the robot to face the driver, then driving with and without it.
-    driver
-        .faceRight()
-        .whileTrue(
-            DriveCommands.robotRelativeDrive(
-                drive,
-                () -> -driver.getLeftY(),
-                () -> -driver.getLeftX(),
-                () -> -driver.getRightX(),
-                driveAccelCap));
+    teleop(driver.faceRight())
+        .whileTrue(DriveCommands.robotRelativeDrive(drive, forward, left, turn, driveAccelCap));
 
     // Hold faceDown (A on Xbox) to keep the robot facing downfield while still driving with the
     // left stick.
-    driver
-        .faceDown()
+    teleop(driver.faceDown())
         .whileTrue(
             DriveCommands.joystickDriveAtAngle(
-                drive,
-                () -> -driver.getLeftY(),
-                () -> -driver.getLeftX(),
-                FieldGeometry::downfield,
-                driveAccelCap));
+                drive, forward, left, FieldGeometry::downfield, driveAccelCap));
 
     // Hold to keep facing our hub while still driving, for aiming on the move. The heading is
     // worked out fresh every loop, so it tracks as the robot moves.
-    driver
-        .leftBumper()
+    teleop(driver.leftBumper())
         .whileTrue(
             DriveCommands.joystickDriveAtAngle(
                 drive,
-                () -> -driver.getLeftY(),
-                () -> -driver.getLeftX(),
+                forward,
+                left,
                 () ->
                     FieldGeometry.headingToward(
                         drive.getPose(), FieldGeometry.flipIfRed(FieldGeometry.BLUE_HUB_CENTER)),
@@ -124,8 +109,7 @@ public final class Controls {
     // driver doesn't have to look at a dashboard. A small routine: wait for the alignment to
     // finish (it only finishes once lined up with the tag it picked), then rumble. Letting go
     // cancels it, and the sticks take over again.
-    driver
-        .rightBumper()
+    teleop(driver.rightBumper())
         .whileTrue(
             Command.noRequirements(
                     coroutine -> {
@@ -133,6 +117,14 @@ public final class Controls {
                       coroutine.await(rumble(driver, 0.3));
                     })
                 .named("Driver.AlignAndRumble"));
+  }
+
+  private static Trigger teleop(Trigger button) {
+    return button.and(RobotModeTriggers.teleop());
+  }
+
+  private static DoubleSupplier teleopOnly(DoubleSupplier stick) {
+    return () -> RobotState.isTeleopEnabled() ? stick.getAsDouble() : 0.0;
   }
 
   /** Rumbles both sides of the driver's controller for a moment. */
@@ -144,7 +136,7 @@ public final class Controls {
               setRumble(driver, 0.0);
             })
         // Without this, canceling mid-rumble would leave the controller buzzing.
-        .whenCanceled(() -> setRumble(driver, 0.0))
+        .whenExited(() -> setRumble(driver, 0.0))
         .named("Driver.Rumble");
   }
 

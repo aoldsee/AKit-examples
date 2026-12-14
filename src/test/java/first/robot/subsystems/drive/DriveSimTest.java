@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
@@ -228,9 +229,7 @@ class DriveSimTest {
   void sysIdDynamicDrivesInRequestedDirection() throws InterruptedException {
     // 1 s settle plus 1 s of the 7 V step. Steady state at 7 V is about 2.9 m/s, so even with the
     // ramp up this covers well over a meter.
-    runCommand(
-        DriveCharacterization.sysIdDynamic(drive, DriveCharacterization.SysIdDirection.REVERSE),
-        2.0);
+    runCommand(DriveCharacterization.sysIdDynamic(drive, SysIdRoutine.Direction.REVERSE), 2.0);
     var pose = drive.getPose();
     System.out.println("SIMTEST sysid dynamic reverse pose: " + pose);
     assertTrue(pose.getX() < -1.0, "moved backward");

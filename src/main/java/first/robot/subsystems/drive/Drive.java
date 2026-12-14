@@ -236,6 +236,18 @@ public class Drive implements Mechanism {
     return getPose().getRotation();
   }
 
+  /**
+   * The gyro's own yaw reading, without the vision corrections that {@link #getRotation()} gets
+   * from the pose estimator. Holds its last value while the gyro is disconnected.
+   */
+  public Rotation2d getGyroYaw() {
+    return gyroInputs.yawPosition;
+  }
+
+  public boolean isGyroConnected() {
+    return gyroInputs.connected;
+  }
+
   public void setPose(Pose2d pose) {
     poseEstimator.resetPosition(rawGyroRotation, getModulePositions(), pose);
   }

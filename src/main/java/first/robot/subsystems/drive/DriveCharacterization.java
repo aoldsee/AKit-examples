@@ -247,9 +247,9 @@ public final class DriveCharacterization {
   /**
    * Least-squares fit of voltage = kS + kV * velocity: the same line of best fit a spreadsheet
    * trendline draws through the points. kS is where the line crosses zero velocity (the voltage
-   * needed just to overcome friction), and kV is its slope.
+   * needed just to overcome friction), and kV is its slope. Package-private for the unit tests.
    */
-  private static FeedforwardFit fitFeedforward(List<Double> velocities, List<Double> voltages) {
+  static FeedforwardFit fitFeedforward(List<Double> velocities, List<Double> voltages) {
     int n = velocities.size();
     double sumX = 0.0;
     double sumY = 0.0;
@@ -269,14 +269,23 @@ public final class DriveCharacterization {
   }
 
   private static WheelRadiusResult measureWheelRadius(Drive drive, WheelRadiusState state) {
-    double[] positions = drive.getWheelRadiusCharacterizationPositions();
+    return wheelRadius(
+        state.startPositions, drive.getWheelRadiusCharacterizationPositions(), state.gyroDelta);
+  }
+
+  /**
+   * Wheel positions are in radians of wheel rotation. Each wheel travels the arc the robot turns
+   * through at the drive base radius, so radius = robot rotation * base radius / wheel rotation.
+   * Package-private for the unit tests.
+   */
+  static WheelRadiusResult wheelRadius(
+      double[] startPositions, double[] endPositions, double gyroDeltaRad) {
     double wheelDelta = 0.0;
-    for (int i = 0; i < positions.length; i++) {
-      wheelDelta += Math.abs(positions[i] - state.startPositions[i]) / positions.length;
+    for (int i = 0; i < endPositions.length; i++) {
+      wheelDelta += Math.abs(endPositions[i] - startPositions[i]) / endPositions.length;
     }
-    // Each wheel travels the arc the robot turns through at the drive base radius.
-    double radius = (state.gyroDelta * DriveConstants.DRIVE_BASE_RADIUS) / wheelDelta;
-    return new WheelRadiusResult(wheelDelta, state.gyroDelta, radius);
+    double radius = (gyroDeltaRad * DriveConstants.DRIVE_BASE_RADIUS) / wheelDelta;
+    return new WheelRadiusResult(wheelDelta, gyroDeltaRad, radius);
   }
 
   private static void printFeedforwardFit(FeedforwardFit fit) {

@@ -63,7 +63,7 @@ public class LimelightSim implements SimulatedMechanism {
   private final Supplier<Pose2d> truePoseSupplier;
   private final TimeInterpolatableBuffer<Pose2d> truePoseHistory =
       TimeInterpolatableBuffer.createBuffer(1.0);
-  private final Random random = new Random();
+  private final Random random;
 
   private final DoubleArrayPublisher megatag1Publisher;
   private final DoubleArrayPublisher megatag2Publisher;
@@ -80,7 +80,17 @@ public class LimelightSim implements SimulatedMechanism {
    * @param truePoseSupplier where the simulated robot really is
    */
   public LimelightSim(String name, Supplier<Pose2d> truePoseSupplier) {
+    this(name, truePoseSupplier, new Random());
+  }
+
+  /** Same noise every run, for tests. */
+  public LimelightSim(String name, Supplier<Pose2d> truePoseSupplier, long noiseSeed) {
+    this(name, truePoseSupplier, new Random(noiseSeed));
+  }
+
+  private LimelightSim(String name, Supplier<Pose2d> truePoseSupplier, Random random) {
     this.truePoseSupplier = truePoseSupplier;
+    this.random = random;
     var table = NetworkTableInstance.getDefault().getTable(name);
     cameraPoseSubscriber =
         table.getDoubleArrayTopic("camerapose_robotspace_set").subscribe(new double[] {});

@@ -64,7 +64,8 @@ class DriveSimTest {
     var visionIOs = new VisionIO[VisionConstants.CAMERA_NAMES.length];
     for (int i = 0; i < visionIOs.length; i++) {
       simWorld.add(
-          "Camera" + i, new LimelightSim(VisionConstants.CAMERA_NAMES[i], driveSim::getTruePose));
+          "Camera" + i,
+          new LimelightSim(VisionConstants.CAMERA_NAMES[i], driveSim::getTruePose, i));
       visionIOs[i] =
           new VisionIOLimelight(
               VisionConstants.CAMERA_NAMES[i],
@@ -81,9 +82,15 @@ class DriveSimTest {
     DriverStationSim.notifyNewData();
   }
 
-  /** Tests share one simulated robot, so each starts stopped at the odometry origin. */
+  /**
+   * Tests share one simulated robot, so each starts stopped at the odometry origin with its wheels
+   * pointed forward. The crawl turns the wheels: a stopped drive leaves them wherever the last test
+   * did, and launching while they're still turning makes misaligned wheels push sideways (kS adds a
+   * fixed push to even tiny wheel speeds).
+   */
   @BeforeEach
   void settleAndZero() throws InterruptedException {
+    run(new ChassisVelocities(0.01, 0.0, 0.0), 0.5);
     run(new ChassisVelocities(), 0.5);
     drive.setPose(Pose2d.ZERO);
   }
@@ -413,11 +420,6 @@ class DriveSimTest {
 
   @Test
   void drivesStraightThenSpins() throws InterruptedException {
-    // Point the wheels forward first with a crawl. Earlier tests leave them at odd angles, and
-    // launching while they're still turning makes misaligned wheels push sideways (kS adds a
-    // fixed push to even tiny wheel speeds), which yaws the robot a few degrees.
-    run(new ChassisVelocities(0.01, 0.0, 0.0), 0.5);
-    run(new ChassisVelocities(), 0.5);
     var start = drive.getPose();
 
     run(new ChassisVelocities(1.0, 0.0, 0.0), 2.0);

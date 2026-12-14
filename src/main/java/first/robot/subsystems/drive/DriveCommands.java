@@ -350,9 +350,12 @@ public final class DriveCommands {
    * way down the field, so the frame flips.
    */
   private static Rotation2d driverRelativeHeading(Drive drive) {
-    return FieldGeometry.isRed()
-        ? drive.getRotation().plus(Rotation2d.k180deg)
-        : drive.getRotation();
+    return driverRelativeHeading(drive.getRotation(), FieldGeometry.isRed());
+  }
+
+  /** Package-private so the unit tests can check it directly. */
+  static Rotation2d driverRelativeHeading(Rotation2d robotHeading, boolean onRed) {
+    return onRed ? robotHeading.plus(Rotation2d.k180deg) : robotHeading;
   }
 
   /**

@@ -17,7 +17,7 @@ public final class Battery {
    * measures it at 1 kHz, which leaves out some of the slower sag under a steady load, so a real
    * one under load reads a little higher. A worn battery reads higher still.
    *
-   * The same datasheet rates the battery for only 270 A for 5 seconds.
+   * <p>The same datasheet rates the battery for only 270 A for 5 seconds.
    */
   public static final double BATTERY_RESISTANCE_OHMS = 0.012;
 

@@ -2,13 +2,13 @@
 
 A small but complete robot program, using a number of advanced and high-capability techniques and structures. It has a swerve drivetrain, a single-jointed arm with an intake on the end, and AprilTag vision, logs everything with AdvantageKit, and runs in simulation on a laptop, where it can be driven, broken, and examined afterward without a real robot.
 
-It targets WPILib 2027 (alpha 7) on SystemCore (the robot controller replacing the roboRIO), CTRE Phoenix 6 motor controllers, and the new Commands v3 framework. Everything here is a placeholder robot: the hardware values are realistic but not measured from any real machine.
+It targets WPILib 2027 (alpha 8) on SystemCore (the robot controller replacing the roboRIO), CTRE Phoenix 6 motor controllers, and the new Commands v3 framework. Everything here is a placeholder robot: the hardware values are realistic but not measured from any real machine.
 
 ## Getting started
 
 ### Requirements
 
-- WPILib 2027 alpha 7 or later. Until 2027 is released, that means an alpha build from [WPILib's releases page](https://github.com/wpilibsuite/allwpilib/releases), not the current season's installer. The [installation guide](https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html) covers how to install it. The installer includes the WPILib version of VS Code, AdvantageScope (for looking at logs and the simulated robot), and Elastic (a dashboard).
+- WPILib 2027 alpha 8 or later. Until 2027 is released, that means an alpha build from [WPILib's releases page](https://github.com/wpilibsuite/allwpilib/releases), not the current season's installer. The [installation guide](https://docs.wpilib.org/en/stable/docs/zero-to-robot/step-2/wpilib-setup.html) covers how to install it. The installer includes the WPILib version of VS Code, AdvantageScope (for looking at logs and the simulated robot), and Elastic (a dashboard).
 - A gamepad (Xbox or PlayStation). Without one, the Sim GUI's keyboard joysticks work too.
 
 Get the code (clone it, or download it from GitHub as a zip), then open the folder in WPILib VS Code with **File > Open Folder**.

@@ -4,8 +4,8 @@
 
 - **Pose**: where the robot is and which way it faces (x, y, heading).
 - **Field-relative** driving: stick forward always means "away from the driver", whichever way the robot faces. **Robot-relative** means "the robot's own forward".
-- **Mechanism**: one part of the robot that commands control (the drive, the arm, the intake). It's a Java interface the mechanism classes implement. WPILib used to call these *subsystems*, which is why the folder is still `subsystems/`.
-- **Setpoint** (or goal): where a controller is trying to get a mechanism, like an arm angle or a wheel speed.
+- **Mechanism**: one part of the robot that commands control (the drive, the elevator, the intake). It's a Java interface the mechanism classes implement. WPILib used to call these *subsystems*, which is why the folder is still `subsystems/`.
+- **Setpoint** (or goal): where a controller is trying to get a mechanism, like an elevator height or a wheel speed.
 - **PID**: the most common controller. Its **P** part (gain kP) pushes harder the farther the mechanism is from the setpoint; its **D** part (kD) pushes back against moving faster than planned (for a fixed setpoint, against moving at all), which damps wobble. (The **I** part is rarely needed and isn't used here.)
 - **Coroutine**: a method that can pause partway through and pick up where it left off on the next loop. Commands are written as coroutines; see [Commands v3](commands.md).
 - `() -> x` and `coroutine -> { ... }` are **lambdas**: small unnamed methods handed to another method, which calls them later. In `coroutine -> { ... }`, `coroutine` is the parameter. A lambda with just one statement can skip the braces: `coroutine -> drive.stop()` means the same as `coroutine -> { drive.stop(); }`.
@@ -20,7 +20,7 @@
 - **Pose estimator**: the part of the drive that blends odometry with camera readings into one best guess of the pose.
 - **Standard deviation** (std dev): roughly how far off a measurement might be. A bigger one means trust it less.
 - **NetworkTables**: the shared table of values the robot, dashboards, and cameras use to talk to each other over the network.
-- **Feedforward**: the push a controller can predict ahead of time, like the voltage to hold an arm up against gravity, instead of waiting for an error to appear. Its gains are kS, kV, kA, and kG; see [Characterization](characterization.md).
+- **Feedforward**: the push a controller can predict ahead of time, like the voltage to hold an elevator's carriage up against gravity, instead of waiting for an error to appear. Its gains are kS, kV, kA, and kG; see [Characterization](characterization.md).
 - **Motion profile**: a plan for a move: speed up, cruise, slow down, within set limits on speed and acceleration. A controller following a profile moves smoothly instead of lurching at full power. A **trapezoid profile** is named for the shape of its speed-over-time graph. **Motion Magic** is CTRE's name for a profile the motor controller runs by itself.
 - **Open loop**: sending a motor a fixed voltage without checking where it got to. **Closed loop** means a controller keeps adjusting based on a sensor.
 - **Radians**: the angle unit most of the math uses. A full turn is 2π, so 90° is about 1.57. Names ending in `Rad` are in radians.
@@ -29,16 +29,18 @@
 - **Frame**: "Frame of Reference"; which directions count as "forward" and "left". In the **field frame** they're fixed to the field; in the **robot frame** they turn with the robot. The **driver frame** is the field frame as the driver sees it, which is flipped on red.
 - **Deadband**: a small zone around the joystick's center that counts as zero, so a stick that doesn't rest perfectly centered doesn't creep the robot.
 - **Rate limiter**: caps how fast a value can change, like how quickly the robot can speed up.
-- **Hard stop** and **soft limit**: a hard stop is the physical metal a mechanism rests against; a soft limit is a point a little before it, where the code stops so the motor never drives into the metal.
-- **End effector**: whatever is on the end of an arm that handles the game piece, like this robot's intake rollers.
+- **Hard stop** and **soft limit**: a hard stop is the physical metal a mechanism rests against; a soft limit is a point a little before it, where the code stops so the motor never drives into the metal. A **limit switch** is a switch that closes when the mechanism reaches the end of its travel, as a backup in case the code gets it wrong.
+- **Carriage**: the part of an elevator that rides up and down. This robot's intake rides on it.
+- **Homing**: moving a mechanism to a known spot (here, the elevator's bottom limit switch) so the code knows where it is. The motors' own count starts from wherever they were at power-on, so it means nothing until then.
+- **End effector**: whatever handles the game piece, on the end of an arm or on an elevator's carriage, like this robot's intake rollers.
 - **Beam break**: a sensor with a light beam across a gap. Anything in the gap blocks the beam, so it says whether a game piece is there.
 - **Stator** and **supply** current: stator current flows inside the motor and decides how hard it pushes; supply current is what it takes from the battery. They can be very different; see [The battery and brownouts](battery-and-brownouts.md).
 - **MOI** (moment of inertia): how hard something is to spin up, the turning version of mass.
 - **Back-EMF**: a spinning motor also works as a generator, making a voltage that pushes against the voltage driving it. The faster it spins, the more it pushes back, which is why a motor has a top speed and why kV exists.
-- **Plant**: control-theory word for the thing being controlled, like the arm or a wheel. A plant model is the math for how it responds to voltage.
+- **Plant**: control-theory word for the thing being controlled, like the elevator or a wheel. A plant model is the math for how it responds to voltage.
 - **Discretize**: turn a smooth, continuous request into the right one for a fixed time step. The drive does it because the robot turns during each 20 ms loop.
 - **MegaTag1** and **MegaTag2**: the Limelight's two ways of finding the robot from AprilTags. MegaTag1 works out position and heading from the image alone. MegaTag2 uses the robot's own gyro heading instead, which makes its position much steadier, but it can't correct that heading. The code uses MegaTag2 for position and MegaTag1 for heading.
-- **Alert**: a warning shown on the dashboard (and logged), like "Disconnected arm motor".
+- **Alert**: a warning shown on the dashboard (and logged), like "Disconnected elevator leader motor".
 
 ## Hardware and software names
 
@@ -60,10 +62,10 @@
 - `List<LimelightSim>`, `Supplier<Pose2d>`, and other `<...>` types are **generics**: the part in angle brackets says what kind of thing is inside. A `List<LimelightSim>` is a list of LimelightSims.
 - `DoubleSupplier` and `Supplier<Pose2d>` mean "something to call for a fresh value". They're used instead of a plain number when the value has to be read again every loop, like a joystick axis.
 - `Consumer<Pose2d>` is the other direction: something to hand a value to. `resetPose.accept(pose)` calls it with `pose`.
-- `var armSim = new ArmSim();` lets Java work out the type from the right-hand side.
+- `var elevatorSim = new ElevatorSim();` lets Java work out the type from the right-hand side.
 - `record Gains(double kP, double kD, ...)` is a small class that only holds values. Read them with `gains.kP()`. Two records are `.equals` when all their values match.
 - `switch` with `case REAL -> ...` is the newer switch: no `break` needed, and it can produce a value. The older form, `case REAL: ... break;`, also appears; there, two cases written one after the other (`case REAL: case SIM:`) share the same code.
-- `default` methods give an interface method a built-in body. The IO interfaces use empty ones, so `new ArmIO() {}` (an *anonymous class*) is an IO that does nothing.
+- `default` methods give an interface method a built-in body. The IO interfaces use empty ones, so `new ElevatorIO() {}` (an *anonymous class*) is an IO that does nothing.
 - A class written inside an interface, like `IntakeIO.IntakeIOInputs`, is just a class that lives there because it belongs with that interface.
 - No `public`, `private`, or `protected` in front of something makes it **package-private**: only code in the same folder (package) can use it.
 - `import static first.robot.util.PhoenixUtil.tryUntilOk;` lets a file call `tryUntilOk(...)` without the class name in front.

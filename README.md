@@ -1,6 +1,6 @@
 # AKit-Base
 
-A small but complete robot program, using a number of advanced and high-capability techniques and structures. It has a swerve drivetrain, a single-jointed arm with an intake on the end, and AprilTag vision, logs everything with AdvantageKit, and runs in simulation on a laptop, where it can be driven, broken, and examined afterward without a real robot.
+A small but complete robot program, using a number of advanced and high-capability techniques and structures. It has a swerve drivetrain, an elevator with an intake riding on its carriage, and AprilTag vision, logs everything with AdvantageKit, and runs in simulation on a laptop, where it can be driven, broken, and examined afterward without a real robot.
 
 It targets WPILib 2027 (alpha 8) on SystemCore (the robot controller replacing the roboRIO), CTRE Phoenix 6 motor controllers, and the new Commands v3 framework. Everything here is a placeholder robot: the hardware values are realistic but not measured from any real machine.
 
@@ -26,7 +26,7 @@ To see the robot, open AdvantageScope and choose **File > Connect to Simulator**
 |---|---|
 | Robot on the field | 2D or 3D Field tab: `RealOutputs/Odometry/Robot` |
 | Swerve wheels | Swerve tab: `RealOutputs/SwerveStates/Measured` and `SetpointsOptimized` |
-| The arm | Mechanism tab: `RealOutputs/Arm/Mechanism2d` |
+| The elevator | Mechanism tab: `RealOutputs/Elevator/Mechanism2d` |
 
 ### Controls
 
@@ -43,10 +43,11 @@ The code uses position names (`faceDown`, `faceRight`, ...), so any gamepad work
 | Hold right bumper | RB | R1 | Drive to the spot 1 m in front of the nearest AprilTag, facing it. The controller buzzes when it arrives |
 | Hold left trigger | LT | L2 | Intake until a game piece is in. The robot starts holding one, so eject it first; after that the simulator always has another ready |
 | Hold right trigger | RT | R2 | Eject the game piece |
-| D-pad up / right / down | | | Arm to vertical / horizontal / stowed (folded down) |
+| D-pad up / right / down | | | Elevator to high / middle / stowed (all the way down). While the carriage is above 30 cm, the drive speeds up and slows down more gently, so the robot doesn't tip |
+| `back` | View | Create | Re-home the elevator: drive it down to the bottom limit switch so it knows its height again |
 
 ### Things to try
 
 - Run an autonomous routine. The **Auto Choices** and **Starting Position** choosers show up in any NetworkTables dashboard, such as Elastic. Pick one, then switch the Sim GUI to Autonomous and enable.
-- Change the arm's gains while it runs, and watch what happens: [Tuning gains](docs/tuning.md).
+- Change the elevator's gains while it runs, and watch what happens: [Tuning gains](docs/tuning.md).
 - Graph the battery voltage while flooring it from a standstill: [The battery and brownouts](docs/battery-and-brownouts.md).

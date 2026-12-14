@@ -1,9 +1,9 @@
 package first.robot.autos;
 
-import first.robot.subsystems.arm.Arm;
-import first.robot.subsystems.arm.ArmConstants;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.DriveCommands;
+import first.robot.subsystems.elevator.Elevator;
+import first.robot.subsystems.elevator.ElevatorConstants;
 import first.robot.subsystems.intake.Intake;
 import org.wpilib.command3.Command;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -13,7 +13,7 @@ import org.wpilib.units.measure.Time;
 /**
  * Autonomous routines built from the mechanisms' own commands.
  *
- * <p>A command that uses one mechanism lives with that mechanism (Arm.goTo, DriveCommands,
+ * <p>A command that uses one mechanism lives with that mechanism (Elevator.goTo, DriveCommands,
  * Intake.eject). Routines that combine several don't belong to any one of them, so they live here.
  * RobotContainer puts them in the auto chooser.
  *
@@ -45,45 +45,45 @@ public final class Autos {
   }
 
   /** Sequencing one mechanism: each step finishes before the next starts. */
-  public static Command armUpPauseStow(Arm arm) {
+  public static Command elevatorUpPauseStow(Elevator elevator) {
     return Command.noRequirements(
             coroutine -> {
-              coroutine.await(arm.goTo(ArmConstants.VERTICAL_RAD));
+              coroutine.await(elevator.goTo(ElevatorConstants.HIGH_METERS));
               coroutine.wait(Units.Seconds.of(1.0));
-              coroutine.await(arm.goTo(ArmConstants.STOWED_RAD));
+              coroutine.await(elevator.goTo(ElevatorConstants.STOWED_METERS));
             })
-        .named("Auto.ArmUpPauseStow");
+        .named("Auto.ElevatorUpPauseStow");
   }
 
   /** Two mechanisms at once, finishing when both have. */
-  public static Command driveForwardWhileRaisingArm(Drive drive, Arm arm) {
+  public static Command driveForwardWhileRaisingElevator(Drive drive, Elevator elevator) {
     return Command.noRequirements(
             coroutine ->
                 coroutine.awaitAll(
                     DriveCommands.driveFor(drive, FORWARD_1_MPS, 2.0),
-                    arm.goTo(ArmConstants.HORIZONTAL_RAD)))
-        .named("Auto.DriveForwardWhileRaisingArm");
+                    elevator.goTo(ElevatorConstants.MID_METERS)))
+        .named("Auto.DriveForwardWhileRaisingElevator");
   }
 
-  /** Drive into position and raise the arm together, then wait until both have arrived. */
-  public static Command alignWhileRaisingArm(Drive drive, Arm arm) {
+  /** Drive into position and raise the elevator together, then wait until both have arrived. */
+  public static Command alignWhileRaisingElevator(Drive drive, Elevator elevator) {
     return Command.noRequirements(
             coroutine ->
                 coroutine.awaitAll(
                     DriveCommands.alignToNearestTag(drive).withTimeout(ALIGN_TIMEOUT),
-                    arm.goTo(ArmConstants.HORIZONTAL_RAD)))
-        .named("Auto.AlignWhileRaisingArm");
+                    elevator.goTo(ElevatorConstants.MID_METERS)))
+        .named("Auto.AlignWhileRaisingElevator");
   }
 
-  /** A full scoring routine: line up with the arm raised, eject the preload, then stow. */
-  public static Command scorePreload(Drive drive, Arm arm, Intake intake) {
+  /** A full scoring routine: line up with the elevator raised, eject the preload, then stow. */
+  public static Command scorePreload(Drive drive, Elevator elevator, Intake intake) {
     return Command.noRequirements(
             coroutine -> {
               coroutine.awaitAll(
                   DriveCommands.alignToNearestTag(drive).withTimeout(ALIGN_TIMEOUT),
-                  arm.goTo(ArmConstants.HORIZONTAL_RAD));
+                  elevator.goTo(ElevatorConstants.MID_METERS));
               coroutine.await(intake.eject());
-              coroutine.await(arm.goTo(ArmConstants.STOWED_RAD));
+              coroutine.await(elevator.goTo(ElevatorConstants.STOWED_METERS));
             })
         .named("Auto.ScorePreload");
   }

@@ -4,38 +4,38 @@
 
 AdvantageKit splits every mechanism into two halves:
 
-- The **mechanism** (`Drive`, `Arm`) holds all the decisions: where to go, how fast, when it's done.
-- The **IO** (`ModuleIO`, `GyroIO`, `ArmIO`) is the thin layer that actually talks to hardware. Its only jobs are "read the sensors into an inputs object" and "send this command to the motor."
+- The **mechanism** (`Drive`, `Elevator`) holds all the decisions: where to go, how fast, when it's done.
+- The **IO** (`ModuleIO`, `GyroIO`, `ElevatorIO`) is the thin layer that actually talks to hardware. Its only jobs are "read the sensors into an inputs object" and "send this command to the motor."
 
 Every loop, the mechanism asks its IO to fill in an inputs object, and AdvantageKit logs it. The mechanism only ever looks at those logged inputs, never at hardware directly. That rule is what makes **replay** possible: feed the logged inputs back in later, and the mechanism makes exactly the same decisions it made on the field. That means logging can be added or a bug fixed, and a real match rerun on a laptop.
 
-Classes like `ArmIOInputsAutoLogged` aren't in `src/`: AdvantageKit generates them at build time from the inputs class marked `@AutoLog` (for example `ArmIO.ArmIOInputs`). They add the code that logs every field. Until the project has been built once, an editor shows them as missing, with errors on every line that uses them; that's expected, and building clears it.
+Classes like `ElevatorIOInputsAutoLogged` aren't in `src/`: AdvantageKit generates them at build time from the inputs class marked `@AutoLog` (for example `ElevatorIO.ElevatorIOInputs`). They add the code that logs every field. Until the project has been built once, an editor shows them as missing, with errors on every line that uses them; that's expected, and building clears it.
 
 Which IO a mechanism gets depends on the mode the robot is running in. All of that choosing happens in one place, `RobotContainer`:
 
-| Mode | When | Drive IO | Arm IO | Intake IO | Vision IO |
+| Mode | When | Drive IO | Elevator IO | Intake IO | Vision IO |
 |---|---|---|---|---|---|
-| REAL | On the robot | `ModuleIOTalonFX`, `GyroIOPigeon2` | `ArmIOTalonFX` | `IntakeIOTalonFX` | `VisionIOLimelight` |
-| SIM | Simulator | `ModuleIOTalonFXSim`, `GyroIOPigeon2Sim` | `ArmIOTalonFXSim` | `IntakeIOTalonFXSim` | `VisionIOLimelight` |
+| REAL | On the robot | `ModuleIOTalonFX`, `GyroIOPigeon2` | `ElevatorIOTalonFX` | `IntakeIOTalonFX` | `VisionIOLimelight` |
+| SIM | Simulator | `ModuleIOTalonFXSim`, `GyroIOPigeon2Sim` | `ElevatorIOTalonFXSim` | `IntakeIOTalonFXSim` | `VisionIOLimelight` |
 | REPLAY | Replaying a log | Empty IO that does nothing | Empty IO | Empty IO | Empty IO |
 
 ## How simulation works here
 
-CTRE's Phoenix library can pretend to be real motor controllers and sensors. So the sim IO classes are the real IO classes (they extend them) talking to pretend devices. `ArmIOTalonFXSim` is the whole idea in 13 lines. The configs, the motor controller's built-in control loops, and all our sensor handling run exactly as they would on the robot.
+CTRE's Phoenix library can pretend to be real motor controllers and sensors. So the sim IO classes are the real IO classes (they extend them) talking to pretend devices. `ElevatorIOTalonFXSim` is the whole idea in a few lines. The configs, the motor controller's built-in control loops, and all our sensor handling run exactly as they would on the robot.
 
 Something still has to play the part of the motors, gears, and gravity behind those pretend devices. That's the job of the **sim models**. In the diagram, arrows show which way information flows:
 
 ```
- Robot code                Phoenix sim devices           Sim models (physics)
- ----------                -------------------           --------------------
- Drive  -> ModuleIOTalonFXSim -> simulated Talon FX  <->  SwerveModuleSim  \
-                                 simulated CANcoder                         > SwerveDriveSim
-        -> GyroIOPigeon2Sim  -> simulated Pigeon 2   <-------------------- /
- Arm    -> ArmIOTalonFXSim   -> simulated Talon FX   <->  ArmSim
-                                 simulated CANcoder
- Intake -> IntakeIOTalonFXSim -> simulated Talon FX  <->  IntakeSim
-                                 simulated DIO
- Vision -> VisionIOLimelight -> NetworkTables        <--  LimelightSim (one per camera)
+ Robot code                          Phoenix sim devices          Sim models (physics)
+ ----------                          -------------------          --------------------
+ Drive    -> ModuleIOTalonFXSim   -> simulated Talon FX      <->  SwerveModuleSim  \
+                                     simulated CANcoder                             > SwerveDriveSim
+          -> GyroIOPigeon2Sim     -> simulated Pigeon 2      <-------------------- /
+ Elevator -> ElevatorIOTalonFXSim -> 2 simulated Talon FXs   <->  ElevatorSim
+                                     simulated CANdi, drum encoder
+ Intake   -> IntakeIOTalonFXSim   -> simulated Talon FX      <->  IntakeSim
+                                     simulated DIO
+ Vision   -> VisionIOLimelight    -> NetworkTables           <--  LimelightSim (one per camera)
 ```
 
 Every 4 ms, `SimWorld` moves the whole simulated world forward a step, on its own timer separate from the 20 ms robot loop (real physics doesn't wait for the robot code either): each model reads the voltage its simulated motor is applying, works out how the mechanism moves, and writes the new positions back into the simulated sensors. Each mechanism's model lives in its own folder, next to its IO.

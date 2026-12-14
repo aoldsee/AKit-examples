@@ -14,7 +14,7 @@
 
 ### Units
 
-A gain's units come from what its error is measured in, so the same number means very different things in different places. The arm's kP is volts per rotation of the arm. The drive wheels' kP is volts per wheel rotation/s of speed error. The heading controller's kP in `DriveCommands.java` is rad/s of turning per radian of heading error, because its output is a speed request rather than volts. Always check the units before comparing a gain with someone else's.
+A gain's units come from what its error is measured in, so the same number means very different things in different places. The elevator's kP is volts per drum rotation of error (one turn of the drum moves the carriage about 12 cm). The drive wheels' kP is volts per wheel rotation/s of speed error. The heading controller's kP in `DriveCommands.java` is rad/s of turning per radian of heading error, because its output is a speed request rather than volts. Always check the units before comparing a gain with someone else's.
 
 ## Order
 
@@ -28,7 +28,7 @@ The same order works for any mechanism:
 
 ## Where the gains are
 
-- Arm: `GAINS` in `ArmConstants.java`.
+- Elevator: `GAINS` in `ElevatorConstants.java`.
 - Drive wheels and steering: the `Slot0Configs` in `DriveConstants.java`. These run inside the Talons, on their own fast loop.
 - Heading and alignment controllers: the `*_KP` and `*_KD` constants at the top of `DriveCommands.java`.
 
@@ -36,18 +36,19 @@ The same order works for any mechanism:
 
 With `TUNING_MODE` on in `Constants.java` (it is by default), some values show up in NetworkTables, and the code picks up changes from a dashboard such as Elastic right away, while the robot or simulator runs:
 
-- `/Tuning/Arm/`: the arm's `kP`, `kD`, `kG`, `CruiseVelocity`, and `Acceleration`.
+- `/Tuning/Elevator/`: the elevator's `kP`, `kD`, `kG`, `CruiseVelocity`, and `Acceleration`.
 - `/Tuning/Drive/`: the joystick drive's `MaxAccelMetersPerSec2` and `MaxDecelMetersPerSec2`.
 
-Other gains are fixed until the code restarts. Making one live takes a `TunableNumber`, the same way `Arm.java` does it.
+Other gains are fixed until the code restarts. Making one live takes a `TunableNumber`, the same way `Elevator.java` does it.
 
 Because the values come in through AdvantageKit, they're recorded in the log as inputs, so replaying a run reproduces the gain changes too. The dashboard values reset when the code restarts, so copy good values back into the constants. Turn `TUNING_MODE` off for competition.
 
 ## Things to try in the simulator
 
-- Set the arm's `kP` to 5, then `kG` to 0, and watch the arm sag below its goal (about 15° at horizontal, where gravity pulls hardest). At the normal `kP` of 50 the sag is only about 1.5°: a stiff `kP` hides a missing `kG`. kI would also pull the arm back up eventually, but slowly, and the fix that matches the cause is `kG`. Graph `RealOutputs/Arm/GoalRad` against `Arm/PositionRad` to see it exactly.
-- Raise the arm's `kP` until it overshoots and rings, then add a little `kD` to calm it.
-- Lower the arm's `Acceleration` and watch the moves get gentler.
+- Set the elevator's `kG` to 0 and watch the carriage sag below its goal. At the normal `kP` of 20 the sag is only about 1 mm: a stiff `kP` hides a missing `kG`. Now lower `kP`: about 5 mm at 5, 11 mm at 2, and 23 mm at 1. The sag is the same at every height, since the carriage weighs the same everywhere. kI would also pull the carriage back up eventually, but slowly, and the fix that matches the cause is `kG`. Graph `RealOutputs/Elevator/GoalMeters` against `Elevator/HeightMeters` to see it exactly.
+- Raise the elevator's `kP` until it overshoots and rings, then add a little `kD` to calm it.
+- Lower the elevator's `Acceleration` and watch the moves get gentler.
+- Which is more efficient for this elevator, the pair of Kraken X60s it has now or a pair of Kraken X44s? Change `MOTOR` in `ElevatorConstants.java` and the two `setMotorType` calls in `ElevatorSim.java` (and maybe `GEAR_RATIO`; the feedforward gains are worked out from these, so they follow along). Then compare the time to reach full height, the current it takes to hold the carriage still (`Elevator/LeaderCurrentAmps` and `FollowerCurrentAmps`), and the simulated battery current (`RealOutputs/Sim/Battery/CurrentAmps/Elevator`).
 - Set the drive's `MaxAccelMetersPerSec2` very high, floor it, and watch `RealOutputs/Sim/Battery/CurrentAmps/Drive` spike; then bring it back down.
 
 [Back to the README](../README.md)

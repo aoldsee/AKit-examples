@@ -2,20 +2,20 @@ package first.robot.subsystems.intake;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.signals.InvertedValue;
-import first.robot.subsystems.arm.ArmConstants;
+import first.robot.subsystems.elevator.ElevatorConstants;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
 
 /**
- * Placeholder intake: rollers on the end of the arm, driven by one Kraken X44, with a beam break
- * that sees when a game piece is all the way in. Like the coral end effectors many teams built in
- * 2025.
+ * Placeholder intake: rollers on the elevator's carriage, driven by one Kraken X44, with a beam
+ * break that sees when a game piece is all the way in. Like the coral end effectors many teams
+ * built in 2025.
  */
 public final class IntakeConstants {
   private IntakeConstants() {}
 
-  // Rides on the arm, so its wiring runs along the arm's and joins the same CAN bus.
-  public static final CANBus CAN_BUS = ArmConstants.CAN_BUS;
+  // Rides on the carriage, so its wiring runs along the elevator's and joins the same CAN bus.
+  public static final CANBus CAN_BUS = ElevatorConstants.CAN_BUS;
   public static final int MOTOR_ID = 16;
 
   /** Which spin direction counts as positive. Positive must pull a piece in. */

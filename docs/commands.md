@@ -25,7 +25,7 @@ A command is a small piece of code that runs a little each loop. The important p
   - `coroutine.wait(time)` waits an amount of **time**, like `wait(Units.Seconds.of(1.0))`.
   - `coroutine.await(otherCommand)` waits for a **command**: it starts `otherCommand` and pauses until it finishes. The names are one letter apart, so check which one is meant.
 - `coroutine.awaitAll(a, b)` runs several commands at once, as long as they need different mechanisms. The routines in `autos/Autos.java` show both.
-- A **default command** runs whenever no other command requires that mechanism. The drive's default is joystick driving; the arm's is "hold the last goal angle."
+- A **default command** runs whenever no other command requires that mechanism. The drive's default is joystick driving; the elevator's is "hold the last goal height."
 - A `Trigger` turns a condition (a button, or any true/false check) into something commands can be bound to. Every gamepad button is a Trigger, and `RobotContainer` makes one from a dashboard value for the calibration button. `onTrue` starts a command once when the condition becomes true and lets it finish. `whileTrue` runs it while the condition holds and cancels it when it stops. Triggers combine with `.and(...)` and `.or(...)`.
 - A command can chain others. Holding RB runs a small routine in `Controls`: `await` the alignment, then `await` a rumble, so the controller buzzes exactly when the robot arrives. Canceling a command also cancels whatever it's awaiting, so letting go of RB stops the alignment too, not just the routine around it.
 
@@ -33,10 +33,10 @@ Every command has a name (`.named(...)`), and those names appear in the logs.
 
 Where commands live:
 
-- A command that uses one mechanism belongs to it: `Arm.goTo` and `Intake.eject` are methods on the mechanism, and the drive's commands are in its package (`DriveCommands` for driving, `DriveCharacterization` and `DriveSystemsCheck` for measuring it).
+- A command that uses one mechanism belongs to it: `Elevator.goTo` and `Intake.eject` are methods on the mechanism, and the drive's commands are in its package (`DriveCommands` for driving, `DriveCharacterization` and `DriveSystemsCheck` for measuring it).
 - A routine that combines mechanisms goes in `autos/Autos.java`.
 - `Controls` binds the gamepad's buttons to commands, and `RobotContainer` connects everything else: it picks IO and fills the auto chooser.
 
-In `DriveCommands`, `driveToPose` is a good read after `joystickDrive`. It drives to a spot on the field and finishes once it's there and stopped, so it can be awaited like `Arm.goTo`. Read its top comment and the shape of its loop; the math in the middle is optional. The "Align to Nearest Tag While Raising Arm" auto runs it alongside the arm with `awaitAll`, which is how a real scoring routine gets built. Watch `DriveToPose/DistanceError` while it runs. "Score Preload at Nearest Tag" goes one step further: drive and raise the arm together, eject, then stow.
+In `DriveCommands`, `driveToPose` is a good read after `joystickDrive`. It drives to a spot on the field and finishes once it's there and stopped, so it can be awaited like `Elevator.goTo`. Read its top comment and the shape of its loop; the math in the middle is optional. The "Align to Nearest Tag While Raising Elevator" auto runs it alongside the elevator with `awaitAll`, which is how a real scoring routine gets built. Watch `DriveToPose/DistanceError` while it runs. "Score Preload at Nearest Tag" goes one step further: drive and raise the elevator together, eject, then stow.
 
 [Back to the README](../README.md)

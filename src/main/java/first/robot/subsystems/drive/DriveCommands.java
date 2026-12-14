@@ -61,9 +61,10 @@ public final class DriveCommands {
 
   /**
    * As above, with an extra acceleration cap in m/s^2 that can change while driving. It's checked
-   * every loop, so another mechanism can tighten it on the fly (Controls does this while the arm is
-   * raised). Return infinity for no extra cap. The shorter version above just calls this one with
-   * no cap; two methods with the same name and different parameters are called overloads.
+   * every loop, so another mechanism can tighten it on the fly (Controls does this while the
+   * elevator is raised). Return infinity for no extra cap. The shorter version above just calls
+   * this one with no cap; two methods with the same name and different parameters are called
+   * overloads.
    */
   public static Command joystickDrive(
       Drive drive,

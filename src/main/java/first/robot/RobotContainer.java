@@ -5,11 +5,6 @@ import first.robot.autos.Autos;
 import first.robot.field.FieldGeometry;
 import first.robot.sim.Battery;
 import first.robot.sim.SimWorld;
-import first.robot.subsystems.arm.Arm;
-import first.robot.subsystems.arm.ArmIO;
-import first.robot.subsystems.arm.ArmIOTalonFX;
-import first.robot.subsystems.arm.ArmIOTalonFXSim;
-import first.robot.subsystems.arm.ArmSim;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.DriveCharacterization;
 import first.robot.subsystems.drive.DriveCommands;
@@ -22,6 +17,11 @@ import first.robot.subsystems.drive.ModuleIO;
 import first.robot.subsystems.drive.ModuleIOTalonFX;
 import first.robot.subsystems.drive.ModuleIOTalonFXSim;
 import first.robot.subsystems.drive.SwerveDriveSim;
+import first.robot.subsystems.elevator.Elevator;
+import first.robot.subsystems.elevator.ElevatorIO;
+import first.robot.subsystems.elevator.ElevatorIOTalonFX;
+import first.robot.subsystems.elevator.ElevatorIOTalonFXSim;
+import first.robot.subsystems.elevator.ElevatorSim;
 import first.robot.subsystems.intake.Intake;
 import first.robot.subsystems.intake.IntakeIO;
 import first.robot.subsystems.intake.IntakeIOTalonFX;
@@ -54,7 +54,7 @@ import org.wpilib.math.geometry.Pose2d;
  */
 public class RobotContainer {
   private final Drive drive;
-  private final Arm arm;
+  private final Elevator elevator;
   private final Vision vision;
   private final Intake intake;
 
@@ -84,7 +84,7 @@ public class RobotContainer {
                 new ModuleIOTalonFX(DriveConstants.MODULES[1]),
                 new ModuleIOTalonFX(DriveConstants.MODULES[2]),
                 new ModuleIOTalonFX(DriveConstants.MODULES[3]));
-        arm = new Arm(new ArmIOTalonFX());
+        elevator = new Elevator(new ElevatorIOTalonFX());
         intake = new Intake(new IntakeIOTalonFX());
         vision =
             new Vision(
@@ -117,9 +117,9 @@ public class RobotContainer {
                 new ModuleIOTalonFXSim(DriveConstants.MODULES[2], driveSim),
                 new ModuleIOTalonFXSim(DriveConstants.MODULES[3], driveSim));
 
-        var armSim = new ArmSim();
-        simWorld.add("Arm", armSim);
-        arm = new Arm(new ArmIOTalonFXSim(armSim));
+        var elevatorSim = new ElevatorSim();
+        simWorld.add("Elevator", elevatorSim);
+        elevator = new Elevator(new ElevatorIOTalonFXSim(elevatorSim));
 
         // Starts holding a piece, like a robot set up for auto.
         var intakeSim = new IntakeSim(IntakeSim.Preload.ONE_PIECE);
@@ -163,7 +163,7 @@ public class RobotContainer {
                 new ModuleIO() {},
                 new ModuleIO() {},
                 new ModuleIO() {});
-        arm = new Arm(new ArmIO() {});
+        elevator = new Elevator(new ElevatorIO() {});
         intake = new Intake(new IntakeIO() {});
         vision =
             new Vision(
@@ -174,7 +174,7 @@ public class RobotContainer {
       }
     }
 
-    Controls.bind(drive, arm, intake);
+    Controls.bind(drive, elevator, intake);
     configureDashboardButtons();
     configureAutos();
     for (int station = 1; station <= FieldGeometry.STATION_COUNT; station++) {
@@ -209,13 +209,15 @@ public class RobotContainer {
   private void configureAutos() {
     autoChooser.addDefault("None", Autos.none(drive));
     autoChooser.add("Drive Forward 2 m", Autos.driveForward(drive));
-    autoChooser.add("Arm Up, Pause, Stow", Autos.armUpPauseStow(arm));
+    autoChooser.add("Elevator Up, Pause, Stow", Autos.elevatorUpPauseStow(elevator));
     autoChooser.add("Align to Nearest Tag", DriveCommands.alignToNearestTag(drive));
     autoChooser.add(
-        "Align to Nearest Tag While Raising Arm", Autos.alignWhileRaisingArm(drive, arm));
+        "Align to Nearest Tag While Raising Elevator",
+        Autos.alignWhileRaisingElevator(drive, elevator));
     autoChooser.add(
-        "Drive Forward While Raising Arm", Autos.driveForwardWhileRaisingArm(drive, arm));
-    autoChooser.add("Score Preload at Nearest Tag", Autos.scorePreload(drive, arm, intake));
+        "Drive Forward While Raising Elevator",
+        Autos.driveForwardWhileRaisingElevator(drive, elevator));
+    autoChooser.add("Score Preload at Nearest Tag", Autos.scorePreload(drive, elevator, intake));
 
     // Pit and tuning routines. Run these with the robot on blocks or with room to move.
     autoChooser.add("Drive Systems Check", DriveSystemsCheck.create(drive));
@@ -267,7 +269,7 @@ public class RobotContainer {
     drive.periodic();
     // After drive, so vision corrections land on this cycle's odometry.
     vision.periodic();
-    arm.periodic();
+    elevator.periodic();
     intake.periodic();
 
     // Before a match, the robot sits at its starting position, so odometry starts there too. It's

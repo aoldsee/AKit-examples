@@ -318,10 +318,10 @@ public final class DriveConstants {
   public static final double DRIVER_MAX_ACCEL = 10.0;
   public static final double DRIVER_MAX_DECEL = 15.0;
 
-  // Driver acceleration and deceleration cap while the arm is away from its hard stops, m/s^2.
-  // A hard start or stop swings a raised arm, which can knock it off its goal and, on a tall
-  // robot, help tip it. This applies to slowing down too, so stops take longer with the arm up.
-  public static final double ARM_RAISED_MAX_ACCEL = 4.0;
+  // Driver acceleration and deceleration cap while the elevator is raised, m/s^2. A raised
+  // carriage puts the center of gravity high, where a hard start or stop could tip the robot. This
+  // applies to slowing down too, so stops take longer with the elevator up.
+  public static final double ELEVATOR_RAISED_MAX_ACCEL = 4.0;
 
   // DriveToPose limits and tolerances. Gentler than the driver's limits: it's for lining up, not
   // racing, and a smooth arrival settles faster than an aggressive one.

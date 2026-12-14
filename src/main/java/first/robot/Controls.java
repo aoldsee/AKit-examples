@@ -1,11 +1,11 @@
 package first.robot;
 
 import first.robot.field.FieldGeometry;
-import first.robot.subsystems.arm.Arm;
-import first.robot.subsystems.arm.ArmConstants;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.DriveCommands;
 import first.robot.subsystems.drive.DriveConstants;
+import first.robot.subsystems.elevator.Elevator;
+import first.robot.subsystems.elevator.ElevatorConstants;
 import first.robot.subsystems.intake.Intake;
 import java.util.function.DoubleSupplier;
 import org.wpilib.command3.Command;
@@ -40,7 +40,7 @@ public final class Controls {
    * They add no buttons CommandGamepad lacks (it has the touchpad and misc buttons too), so
    * choosing one is only about which names read better.
    */
-  public static void bind(Drive drive, Arm arm, Intake intake) {
+  public static void bind(Drive drive, Elevator elevator, Intake intake) {
     var driver = new CommandGamepad(0);
 
     // Every button below goes through teleop(), and the sticks read zero outside teleop. Otherwise
@@ -56,24 +56,29 @@ public final class Controls {
     DoubleSupplier left = teleopOnly(() -> -driver.getLeftX());
     DoubleSupplier turn = teleopOnly(() -> -driver.getRightX());
 
-    // Intake and arm: hold a trigger to run the rollers, tap the D-pad to move the arm. Each
-    // mechanism's default command runs whenever no button is using it.
+    // Intake and elevator: hold a trigger to run the rollers, tap the D-pad to move the elevator.
+    // Each mechanism's default command runs whenever no button is using it.
     intake.setDefaultCommand(intake.hold());
     teleop(driver.leftTrigger()).whileTrue(intake.intake());
     teleop(driver.rightTrigger()).whileTrue(intake.eject());
 
-    arm.setDefaultCommand(arm.hold());
-    teleop(driver.dpadUp()).onTrue(arm.goTo(ArmConstants.VERTICAL_RAD));
-    teleop(driver.dpadRight()).onTrue(arm.goTo(ArmConstants.HORIZONTAL_RAD));
-    teleop(driver.dpadDown()).onTrue(arm.goTo(ArmConstants.STOWED_RAD));
+    elevator.setDefaultCommand(elevator.hold());
+    teleop(driver.dpadUp()).onTrue(elevator.goTo(ElevatorConstants.HIGH_METERS));
+    teleop(driver.dpadRight()).onTrue(elevator.goTo(ElevatorConstants.MID_METERS));
+    teleop(driver.dpadDown()).onTrue(elevator.goTo(ElevatorConstants.STOWED_METERS));
+    // Re-finds the bottom, for when the height looks wrong (a slipped cable, say).
+    teleop(driver.back()).onTrue(elevator.home());
 
-    // The arm limits the driving. Away from its hard stops, only its motor holds the arm up, so a
-    // hard start or stop swings it. So: near a stop, no extra limit (infinity); raised, a gentler
-    // acceleration. It's a supplier (a function), not a plain number, so the drive commands call
-    // it every loop and see the arm's current state. The stick inputs above are suppliers for the
-    // same reason.
+    // The elevator limits the driving. A raised carriage puts the robot's center of gravity high,
+    // where a hard start or stop could tip it. So: lowered, no extra limit (infinity); raised, a
+    // gentler acceleration. It's a supplier (a function), not a plain number, so the drive
+    // commands call it every loop and see the elevator's current state. The stick inputs above
+    // are suppliers for the same reason.
     DoubleSupplier driveAccelCap =
-        () -> arm.isNearHardStop() ? Double.POSITIVE_INFINITY : DriveConstants.ARM_RAISED_MAX_ACCEL;
+        () ->
+            elevator.isRaised()
+                ? DriveConstants.ELEVATOR_RAISED_MAX_ACCEL
+                : Double.POSITIVE_INFINITY;
 
     drive.setDefaultCommand(DriveCommands.joystickDrive(drive, forward, left, turn, driveAccelCap));
 

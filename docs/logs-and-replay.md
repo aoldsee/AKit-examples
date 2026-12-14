@@ -8,14 +8,15 @@ Connect AdvantageScope to the simulator (**File > Connect to Simulator**) or ope
 |---|---|
 | Robot on the field | 2D or 3D Field tab: `RealOutputs/Odometry/Robot` |
 | Swerve wheels | Swerve tab: `RealOutputs/SwerveStates/Measured` and `SetpointsOptimized` |
-| The arm | Mechanism tab: `RealOutputs/Arm/Mechanism2d` |
+| The elevator | Mechanism tab: `RealOutputs/Elevator/Mechanism2d` (measured height and goal, as two bars side by side) |
+| Whether the elevator knows its height | `RealOutputs/Elevator/Homed`, and the limit switches at `Elevator/BottomLimitPressed` and `TopLimitPressed` |
 | Where the sim robot *really* is | Field tab, drag `RealOutputs/Sim/TruePose` onto the field and pick "Ghost" |
 | Game piece in the intake | `RealOutputs/Intake/HasPiece`, and the raw sensor at `Intake/SensorBlocked` |
-| Battery voltage and current | `RealOutputs/Sim/Battery/Volts`, `TotalCurrentAmps`, and `CurrentAmps/Drive`, `Arm`, ... |
+| Battery voltage and current | `RealOutputs/Sim/Battery/Volts`, `TotalCurrentAmps`, and `CurrentAmps/Drive`, `Elevator`, ... |
 | What the cameras see | 3D Field tab: `RealOutputs/Vision/Summary/RobotPosesAccepted` (pose estimates) and `RealOutputs/Vision/Camera0/TagPoses` (tags in view) |
 | Why vision estimates were thrown out | `RealOutputs/Vision/Summary/Rejected/...`, one running count per reason |
-| Raw sensor values | `Drive/Module0` to `Module3`, `Drive/Gyro`, `Arm`, `Intake` |
-| Motor faults since startup (brownouts, overheating, ...) | `Drive/Module0/DriveFaults` and friends, `Arm/MotorFaults`, `Intake/MotorFaults`. Any that are set also show up as alerts |
+| Raw sensor values | `Drive/Module0` to `Module3`, `Drive/Gyro`, `Elevator`, `Intake` |
+| Motor faults since startup (brownouts, overheating, ...) | `Drive/Module0/DriveFaults` and friends, `Elevator/LeaderFaults` and `FollowerFaults`, `Intake/MotorFaults`. Any that are set also show up as alerts |
 
 ## Logs
 

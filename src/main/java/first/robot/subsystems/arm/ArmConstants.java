@@ -3,8 +3,8 @@ package first.robot.subsystems.arm;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.SensorDirectionValue;
-import first.robot.hardware.Motors;
 import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
 import org.wpilib.simulation.SingleJointedArmSim;
 
@@ -66,7 +66,7 @@ public final class ArmConstants {
   /** Close enough to count as arrived. */
   public static final double AT_GOAL_TOLERANCE_RAD = Units.degreesToRadians(2.0);
 
-  public static final Motors.Spec MOTOR = Motors.KRAKEN_X60_FOC;
+  public static final DCMotor MOTOR = DCMotor.getKrakenX60Foc(1);
 
   // Characterization: how the arm responds to voltage, per arm rotation. These are the feedforward
   // gains, and they're also what ArmSim builds its model from, so after characterizing the real
@@ -76,15 +76,17 @@ public final class ArmConstants {
   //
   // Holding still, a motor's voltage is current * resistance, and its current is torque / Kt. So
   // "volts for a torque at the arm" is: (arm torque / gear ratio) / Kt * R.
-  private static final double VOLTS_PER_ARM_NM =
-      MOTOR.resistanceOhms() / (MOTOR.torquePerAmp() * GEAR_RATIO);
+  private static final double VOLTS_PER_ARM_NM = MOTOR.R / (MOTOR.Kt * GEAR_RATIO);
   private static final double GRAVITY = 9.81;
 
   /** Volts to hold the arm horizontal: gravity's torque is weight times half the length. */
   public static final double KG = MASS_KG * GRAVITY * (LENGTH_METERS / 2) * VOLTS_PER_ARM_NM;
 
-  /** Volts per arm rotation/s: the back-EMF the motor makes spinning GEAR_RATIO times faster. */
-  public static final double KV = GEAR_RATIO / MOTOR.rpsPerVolt();
+  /**
+   * Volts per arm rotation/s: the back-EMF the motor makes spinning GEAR_RATIO times faster. Kv is
+   * in rad/s per volt, hence the 2 pi.
+   */
+  public static final double KV = GEAR_RATIO * 2 * Math.PI / MOTOR.Kv;
 
   /** Volts per arm rotation/s^2: torque to accelerate the arm's inertia. */
   public static final double KA = MOI * 2 * Math.PI * VOLTS_PER_ARM_NM;

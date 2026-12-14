@@ -34,10 +34,8 @@ public class IntakeSim implements SimulatedMechanism {
   private final DCMotorSim rollers =
       new DCMotorSim(
           Models.singleJointedArmFromPhysicalConstants(
-              IntakeConstants.MOTOR.toDCMotor(1),
-              IntakeConstants.ROLLER_MOI,
-              IntakeConstants.GEAR_RATIO),
-          IntakeConstants.MOTOR.toDCMotor(1));
+              IntakeConstants.MOTOR, IntakeConstants.ROLLER_MOI, IntakeConstants.GEAR_RATIO),
+          IntakeConstants.MOTOR);
 
   private TalonFXSimState motorSim = null;
   private DIOSim sensorSim = null;

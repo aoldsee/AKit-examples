@@ -8,13 +8,13 @@ import com.ctre.phoenix6.signals.SensorDirectionValue;
 import com.ctre.phoenix6.signals.StaticFeedforwardSignValue;
 import first.robot.Constants;
 import first.robot.hardware.MK5n;
-import first.robot.hardware.Motors;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.linalg.Matrix;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
+import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
 
 /**
@@ -23,10 +23,10 @@ import org.wpilib.math.util.Units;
  *
  * <p>This describes a placeholder robot: SDS MK5n R2 modules with Kraken X60 drive and Kraken X44
  * steer motors, CANcoders, and a Pigeon 2. Gear ratios, wheel size, and feedforward gains are
- * worked out from the specs in {@link MK5n} and {@link Motors}, so changing a module or motor there
- * updates everything here. For a real robot, the per-module numbers in {@link #MODULES} (CAN IDs,
- * encoder offsets, inverts) come from the robot itself; Phoenix Tuner X's swerve setup screens are
- * a convenient way to find them.
+ * worked out from the specs in {@link MK5n} and WPILib's {@link DCMotor}, so changing a module or
+ * motor there updates everything here. For a real robot, the per-module numbers in {@link #MODULES}
+ * (CAN IDs, encoder offsets, inverts) come from the robot itself; Phoenix Tuner X's swerve setup
+ * screens are a convenient way to find them.
  */
 public final class DriveConstants {
   private DriveConstants() {}
@@ -110,8 +110,10 @@ public final class DriveConstants {
   // ---------------------------------------------------------------------------------------------
   // Hardware
 
-  public static final Motors.Spec DRIVE_MOTOR = Motors.KRAKEN_X60_FOC;
-  public static final Motors.Spec STEER_MOTOR = Motors.KRAKEN_X44_FOC;
+  // FOC (field-oriented control, Phoenix Pro) trades a little top speed for noticeably more
+  // torque, so it has its own model. These use CTRE's dyno measurements.
+  public static final DCMotor DRIVE_MOTOR = DCMotor.getKrakenX60Foc(1);
+  public static final DCMotor STEER_MOTOR = DCMotor.getKrakenX44Foc(1);
 
   /** Drive motor rotations per wheel rotation. */
   public static final double DRIVE_GEAR_RATIO = MK5n.DRIVE_RATIO_R2;
@@ -152,14 +154,14 @@ public final class DriveConstants {
   // the motor specs and the robot's mass.
   //
   // Drive units are wheel rotations (V per rotation/s, V per rotation/s^2); steer units are module
-  // rotations.
+  // rotations. DCMotor works in radians (its Kv is rad/s per volt), hence the 2 pi in the kV lines.
 
   /** Holding still, a motor's voltage is current * resistance, and its current is torque / Kt. */
   private static final double DRIVE_VOLTS_PER_WHEEL_NM =
-      DRIVE_MOTOR.resistanceOhms() / (DRIVE_MOTOR.torquePerAmp() * DRIVE_GEAR_RATIO);
+      DRIVE_MOTOR.R / (DRIVE_MOTOR.Kt * DRIVE_GEAR_RATIO);
 
   private static final double STEER_VOLTS_PER_MODULE_NM =
-      STEER_MOTOR.resistanceOhms() / (STEER_MOTOR.torquePerAmp() * STEER_GEAR_RATIO);
+      STEER_MOTOR.R / (STEER_MOTOR.Kt * STEER_GEAR_RATIO);
 
   /**
    * A typical value for a swerve module, not worked out from anything. Replace with the measured
@@ -167,8 +169,11 @@ public final class DriveConstants {
    */
   public static final double DRIVE_KS = 0.2;
 
-  /** The motor turns rpsPerVolt per volt, and the wheel turns 1 / DRIVE_GEAR_RATIO as fast. */
-  public static final double DRIVE_KV = DRIVE_GEAR_RATIO / DRIVE_MOTOR.rpsPerVolt();
+  /**
+   * The motor turns Kv per volt, and the wheel turns 1 / DRIVE_GEAR_RATIO as fast. Kv is a little
+   * more than free speed / 12 V, because even at free speed some voltage is lost to resistance.
+   */
+  public static final double DRIVE_KV = DRIVE_GEAR_RATIO * 2 * Math.PI / DRIVE_MOTOR.Kv;
 
   /**
    * Each drive motor has to accelerate a quarter of the robot, driving straight. A mass m moving
@@ -186,7 +191,7 @@ public final class DriveConstants {
           * DRIVE_VOLTS_PER_WHEEL_NM;
 
   public static final double STEER_KS = 0.2;
-  public static final double STEER_KV = STEER_GEAR_RATIO / STEER_MOTOR.rpsPerVolt();
+  public static final double STEER_KV = STEER_GEAR_RATIO * 2 * Math.PI / STEER_MOTOR.Kv;
 
   /** The module turning about its axis, estimated at 0.004 kg*m^2. */
   public static final double STEER_KA = 0.004 * 2 * Math.PI * STEER_VOLTS_PER_MODULE_NM;
@@ -301,11 +306,11 @@ public final class DriveConstants {
   public static final double DRIVE_BASE_RADIUS = driveBaseRadius();
 
   /**
-   * m/s. Theoretical top speed: motor free speed, through the reduction, times the wheel's
-   * circumference.
+   * m/s. Theoretical top speed: motor free speed (rad/s), through the reduction, times the wheel's
+   * radius.
    */
   public static final double MAX_LINEAR_SPEED =
-      DRIVE_MOTOR.freeSpeedRps() / DRIVE_GEAR_RATIO * 2 * Math.PI * WHEEL_RADIUS_METERS;
+      DRIVE_MOTOR.freeSpeed / DRIVE_GEAR_RATIO * WHEEL_RADIUS_METERS;
 
   // Default driver acceleration limits, m/s^2. Tunable at runtime under /Tuning/Drive/. Liberal on
   // purpose: they only clip sudden stick slams. Deceleration is higher so the driver can always

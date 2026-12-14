@@ -2,8 +2,8 @@ package first.robot.subsystems.intake;
 
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.signals.InvertedValue;
-import first.robot.hardware.Motors;
 import first.robot.subsystems.arm.ArmConstants;
+import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.Units;
 
 /**
@@ -42,7 +42,7 @@ public final class IntakeConstants {
    */
   public static final double SENSOR_DEBOUNCE_SECONDS = 0.04;
 
-  public static final Motors.Spec MOTOR = Motors.KRAKEN_X44_FOC;
+  public static final DCMotor MOTOR = DCMotor.getKrakenX44Foc(1);
 
   /** Motor rotations per roller rotation. */
   public static final double GEAR_RATIO = 3.0;

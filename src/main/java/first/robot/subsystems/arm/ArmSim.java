@@ -30,7 +30,7 @@ public class ArmSim implements SimulatedMechanism {
           // The plant works in radians, so the per-rotation values are divided by 2 pi.
           Models.singleJointedArmFromSysId(
               ArmConstants.KV / (2 * Math.PI), ArmConstants.KA / (2 * Math.PI)),
-          ArmConstants.MOTOR.toDCMotor(1),
+          ArmConstants.MOTOR,
           ArmConstants.GEAR_RATIO,
           ArmConstants.LENGTH_METERS,
           ArmConstants.MIN_ANGLE_RAD,

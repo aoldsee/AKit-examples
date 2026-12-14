@@ -3,7 +3,7 @@
 This code has never driven real hardware, so expect to work through these:
 
 1. **Robot mass and size.** Weigh the robot with bumpers and battery and set `ROBOT_MASS_KG` in `Constants.java`. Measure front to back over the bumpers and set `BUMPER_LENGTH_METERS` in `DriveConstants.java`; the starting positions use it.
-2. **Hardware specs.** `hardware/MK5n.java` assumes R2 gearing and `hardware/Motors.java` the Kraken X60 and X44. If the hardware differs, change them there; gear ratios, top speed, and feedforward gains are all derived from these.
+2. **Hardware specs.** `hardware/MK5n.java` assumes R2 gearing, and the `*_MOTOR`/`MOTOR` constants in `DriveConstants`, `ArmConstants`, and `IntakeConstants` assume Kraken X60s and X44s (WPILib `DCMotor` models). If the hardware differs, change them there; gear ratios, top speed, and feedforward gains are all derived from these.
 3. **Team number.** Set the team's number in `.wpilib/wpilib_preferences.json` (it's 9999 here, for development).
 4. **Swerve constants.** In `DriveConstants.java`, set each module's CAN IDs, inverts, and position in `MODULES`, plus the Pigeon's ID. Then find the encoder offsets:
    - Deploy, and leave the robot disabled.

@@ -93,7 +93,7 @@ class SwerveModuleSim {
         new DCMotorSim(
             Models.singleJointedArmFromSysId(
                 DriveConstants.STEER_KV / (2 * Math.PI), DriveConstants.STEER_KA / (2 * Math.PI)),
-            DriveConstants.STEER_MOTOR.toDCMotor(1));
+            DriveConstants.STEER_MOTOR);
   }
 
   Translation2d getLocation() {

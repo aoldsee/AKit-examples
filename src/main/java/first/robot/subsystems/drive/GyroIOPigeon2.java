@@ -1,5 +1,7 @@
 package first.robot.subsystems.drive;
 
+import static first.robot.util.PhoenixUtil.tryUntilOk;
+
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
@@ -23,8 +25,8 @@ public class GyroIOPigeon2 implements GyroIO {
   private final Debouncer connectedDebounce = new Debouncer(0.5, Debouncer.DebounceType.FALLING);
 
   public GyroIOPigeon2() {
-    pigeon.getConfigurator().apply(new Pigeon2Configuration());
-    pigeon.getConfigurator().setYaw(0.0);
+    tryUntilOk(5, () -> pigeon.getConfigurator().apply(new Pigeon2Configuration(), 0.25));
+    tryUntilOk(5, () -> pigeon.getConfigurator().setYaw(0.0, 0.25));
 
     // false skips the refresh Phoenix normally does on lookup. Right after startup the first status
     // frame may not have arrived, and that refresh would log a CAN error. updateInputs refreshes

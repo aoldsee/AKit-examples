@@ -32,15 +32,17 @@ import org.wpilib.util.Color8Bit;
  * See ElevatorIOTalonFX for its setup and gains.
  *
  * <p>Heights are in meters. The elevator has three kinds of limit: hard stops are the physical
- * metal the carriage rests against, limit switches close just before them and cut the motors, and
- * soft limits are a little further inside, where the code stops so the switches are only a backup.
+ * metal the carriage rests against, limit switches close just before them and block any further
+ * push toward the stop, and soft limits are a little further inside, where the code stops so the
+ * switches are only a backup.
  *
  * <p><b>Homing.</b> The motors count rotations from wherever they were at power-on, so the height
- * is only known once it has been set from the drum encoder. That happens whenever the bottom limit
- * switch is pressed: the carriage is then within the drum's first turn, so the encoder's reading
- * pins down the height exactly. A robot that powers on with the carriage resting at the bottom is
- * homed before it ever enables. Until then, {@link #hold} leaves the motors off and {@link #goTo}
- * drives down to the switch before going anywhere.
+ * is only known once it has been set from the drum encoder. That happens whenever the carriage
+ * comes to rest on the bottom limit switch: it's then within the drum's first turn, so the
+ * encoder's reading pins down the height exactly. A robot that powers on with the carriage resting
+ * at the bottom is homed before it ever enables, and every {@link #stow} homes it again. Until it's
+ * homed, {@link #hold} leaves the motors off and {@link #goTo} drives down to the switch before
+ * going anywhere.
  */
 public class Elevator implements Mechanism {
   private final ElevatorIO io;
@@ -75,14 +77,16 @@ public class Elevator implements Mechanism {
       new Alert(
           "Elevator",
           "HomingFailed",
-          "Elevator homing never reached the bottom switch. Check the switch and its wiring.",
+          "Elevator didn't home in time. Check the bottom switch, its wiring, and the drum encoder.",
           Level.HIGH);
   private final MotorFaults.Alerts leaderFaultAlerts = new MotorFaults.Alerts("Elevator", "Leader");
   private final MotorFaults.Alerts followerFaultAlerts =
       new MotorFaults.Alerts("Elevator", "Follower");
 
   private boolean homed = false;
-  private boolean wasAtBottom = false;
+  // Whether it has homed since the bottom switch last closed, so resting on the switch homes once
+  // rather than every loop.
+  private boolean homedOnThisPress = false;
 
   // NaN ("not a number") until set while disabled and homed (see periodic), so hold() commands
   // nothing before then.
@@ -129,20 +133,31 @@ public class Elevator implements Mechanism {
       appliedGains = gains;
     }
 
-    // Each arrival at the bottom re-homes, so any counts the motors lost on the way (a skipped
-    // gear tooth, a brownout reboot of the Talon) are corrected the next time the carriage
-    // comes down.
-    // A disconnected encoder's last reading could be anything, so it can't home the elevator.
-    if (inputs.bottomLimitPressed && inputs.encoderConnected && (!homed || !wasAtBottom)) {
+    // A rebooted Talon counts from zero again. Forgetting the height makes goTo and stow find
+    // the switch before trusting it.
+    if (inputs.leaderRebooted) {
+      homed = false;
+    }
+
+    // Each time the carriage comes to rest on the bottom switch it homes again, so counts the
+    // motors lost since (a skipped gear tooth, say) are corrected at the next stow. Waiting until
+    // it has stopped keeps the encoder reading's age from mattering, and a disconnected encoder's
+    // last reading could be anything, so it can't home the elevator.
+    if (!inputs.bottomLimitPressed) {
+      homedOnThisPress = false;
+    } else if ((!homed || !homedOnThisPress)
+        && inputs.encoderConnected
+        && Math.abs(inputs.velocityMetersPerSec)
+            < ElevatorConstants.HOMING_STOPPED_METERS_PER_SEC) {
       double height = heightFromDrumEncoder(inputs.drumRotations);
       io.resetHeight(height);
       // The Talon only reports the new height from its next status frame. Use it now, so nothing
       // this loop (the goal, a homing command finishing) acts on the old count.
       inputs.heightMeters = height;
       homed = true;
+      homedOnThisPress = true;
       homingFailedAlert.set(false);
     }
-    wasAtBottom = inputs.bottomLimitPressed;
 
     // While disabled the carriage can be moved by hand or drift down. Following it means enabling
     // holds where it is now instead of jumping to an old goal. Robot code always starts disabled,
@@ -166,8 +181,8 @@ public class Elevator implements Mechanism {
 
   /**
    * Height from the drum encoder, valid only while the carriage is within the drum's first turn.
-   * Wrapped to [-0.5, 0.5) turns, so a carriage resting at the bottom with the offset set a hair
-   * high reads just below 0 instead of nearly a full turn up. Package-private for the unit tests.
+   * Wrapped to [-0.5, 0.5) turns, so a carriage resting at the bottom with the offset a hair off
+   * reads just below 0 instead of nearly a full turn up. Package-private for the unit tests.
    */
   static double heightFromDrumEncoder(double drumRotations) {
     return MathUtil.inputModulus(drumRotations, -0.5, 0.5)
@@ -187,11 +202,12 @@ public class Elevator implements Mechanism {
             ElevatorConstants.SOFT_MIN_HEIGHT_METERS,
             ElevatorConstants.SOFT_MAX_HEIGHT_METERS);
     return run(coroutine -> {
-          if (!homed && !driveDownUntilHomed(coroutine)) {
-            return;
-          }
           goalMeters = clamped;
           while (!isAtGoal()) {
+            // Never homed, or the height was lost on the way (see periodic): find it first.
+            if (!homed && !driveDownUntilHomed(coroutine)) {
+              return;
+            }
             io.setHeight(goalMeters);
             coroutine.yield();
           }
@@ -200,11 +216,25 @@ public class Elevator implements Mechanism {
   }
 
   /**
-   * Drives down to the bottom switch, which homes the elevator (see periodic), then holds there.
-   * Finishes once homed, or gives up after {@link ElevatorConstants#HOMING_TIMEOUT_SECONDS}.
+   * Lowers the carriage onto the bottom stop and leaves it resting there, motors off. Finishes once
+   * it's down, or gives up after {@link ElevatorConstants#HOMING_TIMEOUT_SECONDS} of searching.
+   * Landing on the bottom switch homes the elevator each time (see periodic), so it's also the way
+   * to fix a height that looks wrong.
    */
-  public Command home() {
-    return run(coroutine -> driveDownUntilHomed(coroutine)).named("Elevator.Home");
+  public Command stow() {
+    return run(coroutine -> {
+          // Quickly down to the soft limit if the height is known, then gently onto the switch.
+          goalMeters = ElevatorConstants.SOFT_MIN_HEIGHT_METERS;
+          while (homed && !isAtGoal()) {
+            io.setHeight(goalMeters);
+            coroutine.yield();
+          }
+          if (driveDownUntilHomed(coroutine)) {
+            // Below the soft limit, so hold() leaves it resting.
+            goalMeters = inputs.heightMeters;
+          }
+        })
+        .named("Elevator.Stow");
   }
 
   /**
@@ -220,10 +250,10 @@ public class Elevator implements Mechanism {
         homingFailedAlert.set(true);
         return false;
       }
+      // The leader's reverse limit cuts this once the switch closes, and the carriage stops.
       io.setVoltage(ElevatorConstants.HOMING_VOLTS);
       coroutine.yield();
     }
-    goalMeters = inputs.heightMeters;
     return true;
   }
 
@@ -232,13 +262,13 @@ public class Elevator implements Mechanism {
     return runRepeatedly(
             () -> {
               if (!homed || Double.isNaN(goalMeters)) {
-                // Height unknown, so there's no goal to hold. Motors off; the carriage settles
-                // onto the bottom stop, which homes it.
+                // Height unknown, so there's no goal to hold. Motors off until goTo or stow
+                // finds the bottom switch.
                 io.setVoltage(0.0);
               } else if (goalMeters < ElevatorConstants.SOFT_MIN_HEIGHT_METERS) {
-                // The carriage was resting on the bottom stop when the robot enabled. Commanding
-                // that height would get it clamped to the soft limit, lifting the carriage every
-                // time the robot enabled. Leave it resting instead.
+                // Stowed, or resting on the bottom stop when the robot enabled. Commanding that
+                // height would get it clamped to the soft limit, lifting the carriage. Leave it
+                // resting instead.
                 io.setVoltage(0.0);
               } else {
                 io.setHeight(goalMeters);

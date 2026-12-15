@@ -36,6 +36,12 @@ public interface ElevatorIO {
 
     public boolean bottomLimitPressed = false;
     public boolean topLimitPressed = false;
+
+    /**
+     * The leader rebooted since the last loop (a brownout, say). Its position count starts over
+     * then, so the height is wrong until the elevator homes again.
+     */
+    public boolean leaderRebooted = false;
   }
 
   /**

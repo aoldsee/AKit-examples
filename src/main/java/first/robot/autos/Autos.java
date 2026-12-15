@@ -50,7 +50,7 @@ public final class Autos {
             coroutine -> {
               coroutine.await(elevator.goTo(ElevatorConstants.HIGH_METERS));
               coroutine.wait(Units.Seconds.of(1.0));
-              coroutine.await(elevator.goTo(ElevatorConstants.STOWED_METERS));
+              coroutine.await(elevator.stow());
             })
         .named("Auto.ElevatorUpPauseStow");
   }
@@ -83,7 +83,7 @@ public final class Autos {
                   DriveCommands.alignToNearestTag(drive).withTimeout(ALIGN_TIMEOUT),
                   elevator.goTo(ElevatorConstants.MID_METERS));
               coroutine.await(intake.eject());
-              coroutine.await(elevator.goTo(ElevatorConstants.STOWED_METERS));
+              coroutine.await(elevator.stow());
             })
         .named("Auto.ScorePreload");
   }

@@ -82,16 +82,17 @@ class ElevatorSimTest {
     run(0.5);
     goToAndHold(ElevatorConstants.HIGH_METERS);
     goToAndHold(ElevatorConstants.MID_METERS);
-    goToAndHold(ElevatorConstants.STOWED_METERS);
 
-    // Homing from partway up: drives down onto the switch and re-homes there.
-    goToAndHold(ElevatorConstants.MID_METERS);
-    Command home = elevator.home();
-    scheduler.schedule(home);
-    // 0.6 m at about 0.4 m/s.
-    run(2.5);
-    assertFalse(scheduler.isScheduledOrRunning(home), "homing should finish at the switch");
+    // Stowing: a profiled move down, then gently onto the switch, which re-homes it.
+    Command stow = elevator.stow();
+    scheduler.schedule(stow);
+    run(2.0);
+    assertFalse(scheduler.isScheduledOrRunning(stow), "stow should finish on the switch");
     assertTrue(elevator.isHomed());
-    assertEquals(0.0, elevator.getHeightMeters(), 0.015, "height after homing");
+    assertEquals(0.0, elevator.getHeightMeters(), 0.005, "resting on the bottom stop");
+
+    // Still resting a second later, not lifted back to the soft limit.
+    run(1.0);
+    assertEquals(0.0, elevator.getHeightMeters(), 0.005, "still resting");
   }
 }

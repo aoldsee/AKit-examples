@@ -16,11 +16,11 @@ import org.wpilib.math.util.Units;
  * the gains below are per drum rotation, and ElevatorIOTalonFX converts.
  *
  * <p>There are two kinds of sensor besides the motors. A limit switch at each end of travel is
- * wired to a CANdi, which the leader Talon uses as its limit source, so the Talon stops the motors
- * by itself the moment a switch closes. A through-bore CANcoder on the drum shaft says where in its
- * turn the drum is. The drum turns about 10 times over full travel, so that alone can't say which
- * turn the carriage is on; Elevator reads it while the bottom switch is pressed, when the carriage
- * is known to be within its first turn.
+ * wired to a CANdi, which the leader Talon uses as its limit source, so the Talon refuses to drive
+ * toward a closed switch without waiting on robot code. A through-bore CANcoder on the drum shaft
+ * says where in its turn the drum is. The drum turns about 10 times over full travel, so that alone
+ * can't say which turn the carriage is on; Elevator reads it while the bottom switch is pressed,
+ * when the carriage is known to be within its first turn.
  */
 public final class ElevatorConstants {
   private ElevatorConstants() {}
@@ -48,10 +48,9 @@ public final class ElevatorConstants {
 
   /**
    * Drum rotations, added to the CANcoder's raw reading by the CANcoder itself. Set it so the
-   * carriage resting on the bottom reads a little above 0 (0.05 or so). Elevator treats readings
-   * past half a turn as just below the bottom, so a small error either way is harmless, but a
-   * reading near 0.5 means the offset is far off. Zero because there's no physical elevator to
-   * measure.
+   * carriage resting on the bottom stop reads 0. A reading just under 1 is fine too: Elevator
+   * treats readings past half a turn as just below the bottom. Zero here because there's no
+   * physical elevator to measure.
    */
   public static final double ENCODER_OFFSET = 0.0;
 
@@ -90,8 +89,8 @@ public final class ElevatorConstants {
 
   public static final double SOFT_MAX_HEIGHT_METERS = MAX_HEIGHT_METERS - 0.03;
 
-  // Presets used by bindings and autos.
-  public static final double STOWED_METERS = SOFT_MIN_HEIGHT_METERS;
+  // Presets used by bindings and autos. Stowed isn't one: Elevator.stow lowers the carriage onto
+  // the bottom stop.
   public static final double MID_METERS = 0.6;
   public static final double HIGH_METERS = SOFT_MAX_HEIGHT_METERS;
 
@@ -173,4 +172,11 @@ public final class ElevatorConstants {
    */
   public static final double HOMING_TIMEOUT_SECONDS =
       1.5 * MAX_HEIGHT_METERS / ((-HOMING_VOLTS + KG) / KV * METERS_PER_DRUM_ROTATION);
+
+  /**
+   * Homing waits until the carriage is slower than this on the bottom switch. The encoder reading
+   * is up to a status frame (20 ms) old, and at homing speed that's most of a centimeter of travel.
+   * At this speed it's a fifth of a millimeter.
+   */
+  public static final double HOMING_STOPPED_METERS_PER_SEC = 0.01;
 }

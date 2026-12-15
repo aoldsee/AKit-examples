@@ -25,9 +25,11 @@ class ElevatorTest {
   /** Reports what the test chooses and remembers the last thing it was told to do. */
   private static class FakeElevatorIO implements ElevatorIO {
     double heightMeters = 0.0;
+    double velocityMetersPerSec = 0.0;
     double drumRotations = 0.0;
     boolean bottomPressed = false;
     boolean encoderConnected = true;
+    boolean rebooted = false;
     Double commandedHeight = null;
     Double commandedVolts = null;
     Double resetTo = null;
@@ -40,6 +42,9 @@ class ElevatorTest {
       inputs.encoderConnected = encoderConnected;
       inputs.candiConnected = true;
       inputs.heightMeters = heightMeters;
+      inputs.velocityMetersPerSec = velocityMetersPerSec;
+      inputs.leaderRebooted = rebooted;
+      rebooted = false;
       inputs.drumRotations = drumRotations;
       inputs.bottomLimitPressed = bottomPressed;
     }
@@ -67,9 +72,10 @@ class ElevatorTest {
       sentGains = gains;
     }
 
-    /** Puts the carriage on the bottom stop, with the switch pressed. */
+    /** Puts the carriage on the bottom stop, stopped, with the switch pressed. */
     void restAtBottom(double drumRotations) {
       this.drumRotations = drumRotations;
+      velocityMetersPerSec = 0.0;
       bottomPressed = true;
     }
 
@@ -103,20 +109,17 @@ class ElevatorTest {
   }
 
   /**
-   * Back to an un-homed elevator, as at power-on, carriage somewhere up the travel. Starting a
-   * homing run forgets the old homing; canceling it before it finds the switch leaves the elevator
-   * un-homed.
+   * Back to an un-homed elevator, as at power-on, carriage somewhere up the travel. A reported
+   * Talon reboot is the one thing that makes Elevator forget its height.
    */
   @BeforeEach
   void powerOn() {
     scheduler.cancelAll();
+    setEnabled(false);
     io.encoderConnected = true;
     io.raiseTo(0.7);
-    setEnabled(true);
-    scheduler.schedule(elevator.home());
+    io.rebooted = true;
     loop();
-    scheduler.cancelAll();
-    setEnabled(false);
     io.forget();
   }
 
@@ -197,11 +200,12 @@ class ElevatorTest {
   }
 
   @Test
-  void homeHoldsAtTheTrueBottomNotTheDriftedCount() {
+  void stowRestsAtTheTrueBottomNotTheDriftedCount() {
     setEnabled(true);
-    var command = elevator.home();
+    var command = elevator.stow();
     scheduler.schedule(command);
     loop();
+    assertEquals(ElevatorConstants.HOMING_VOLTS, io.commandedVolts, "not homed: drives down");
 
     // The motor's count says 30 cm; the encoder, read at the switch, says 0.5 cm.
     io.heightMeters = 0.3;
@@ -209,6 +213,66 @@ class ElevatorTest {
     loop();
     assertFalse(scheduler.isScheduledOrRunning(command), "finished once homed");
     assertEquals(0.005, elevator.getGoalMeters(), 1e-9);
+
+    loop();
+    assertEquals(0.0, io.commandedVolts, "rests on the stop, motors off");
+  }
+
+  @Test
+  void stowFromAKnownHeightMovesQuicklyThenRehomes() {
+    io.restAtBottom(0.0);
+    loop();
+    io.raiseTo(0.8);
+    loop();
+    setEnabled(true);
+
+    var command = elevator.stow();
+    scheduler.schedule(command);
+    loop();
+    assertEquals(
+        ElevatorConstants.SOFT_MIN_HEIGHT_METERS, io.commandedHeight, 1e-9, "profiled move down");
+
+    io.raiseTo(ElevatorConstants.SOFT_MIN_HEIGHT_METERS);
+    loop();
+    assertEquals(ElevatorConstants.HOMING_VOLTS, io.commandedVolts, "then gently onto the switch");
+    assertFalse(elevator.isHomed(), "must see the switch again");
+
+    io.restAtBottom(0.002 / CIRCUMFERENCE);
+    loop();
+    assertTrue(elevator.isHomed());
+    assertFalse(scheduler.isScheduledOrRunning(command));
+  }
+
+  @Test
+  void homingWaitsForTheCarriageToStop() {
+    io.restAtBottom(0.01);
+    io.velocityMetersPerSec = -0.3;
+    loop();
+    assertFalse(elevator.isHomed(), "an old encoder reading is off while moving");
+
+    io.velocityMetersPerSec = 0.0;
+    loop();
+    assertTrue(elevator.isHomed());
+  }
+
+  @Test
+  void aTalonRebootForgetsTheHeight() {
+    io.restAtBottom(0.0);
+    loop();
+    io.raiseTo(0.6);
+    setEnabled(true);
+    var command = elevator.goTo(ElevatorConstants.HIGH_METERS);
+    scheduler.schedule(command);
+    loop();
+    assertEquals(ElevatorConstants.HIGH_METERS, io.commandedHeight, 1e-9);
+
+    // A brownout reboots the leader; its count restarts from zero.
+    io.rebooted = true;
+    io.heightMeters = 0.0;
+    loop();
+    assertFalse(elevator.isHomed());
+    assertEquals(ElevatorConstants.HOMING_VOLTS, io.commandedVolts, "re-finds the bottom first");
+    assertTrue(scheduler.isScheduledOrRunning(command), "then carries on to the goal");
   }
 
   @Test
@@ -217,7 +281,7 @@ class ElevatorTest {
     try {
       io.raiseTo(0.7);
       setEnabled(true);
-      var command = elevator.home();
+      var command = elevator.stow();
       scheduler.schedule(command);
       loop();
       SimHooks.stepTiming(ElevatorConstants.HOMING_TIMEOUT_SECONDS + 0.1);
@@ -232,7 +296,7 @@ class ElevatorTest {
   }
 
   @Test
-  void everyArrivalAtTheBottomRehomes() {
+  void everyStopOnTheBottomSwitchRehomes() {
     io.restAtBottom(0.03);
     loop();
     io.raiseTo(0.8);

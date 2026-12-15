@@ -65,9 +65,8 @@ public final class Controls {
     elevator.setDefaultCommand(elevator.hold());
     teleop(driver.dpadUp()).onTrue(elevator.goTo(ElevatorConstants.HIGH_METERS));
     teleop(driver.dpadRight()).onTrue(elevator.goTo(ElevatorConstants.MID_METERS));
-    teleop(driver.dpadDown()).onTrue(elevator.goTo(ElevatorConstants.STOWED_METERS));
-    // Re-finds the bottom, for when the height looks wrong (a slipped cable, say).
-    teleop(driver.back()).onTrue(elevator.home());
+    // Stowing also re-homes, so it's the fix for a height that looks wrong.
+    teleop(driver.dpadDown()).onTrue(elevator.stow());
 
     // The elevator limits the driving. A raised carriage puts the robot's center of gravity high,
     // where a hard start or stop could tip it. So: lowered, no extra limit (infinity); raised, a

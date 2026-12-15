@@ -289,7 +289,7 @@ public final class DriveConstants {
    *
    * <p>At 0.002 m a typical frame moves it about 20% of the way. At 90 frames a second that still
    * fixes a real error in well under a second, while averaging out most of the noise. A camera
-   * running at 30 fps would need about 3 times this value to correct as quickly.
+   * running at 30 fps would need nearly 4 times this value to correct as quickly.
    *
    * <p>The heading works the same way against MegaTag1's heading (see
    * VisionConstants.ANGULAR_STD_DEV_BASELINE). It's set lower, 0.001 rad, because the gyro is very

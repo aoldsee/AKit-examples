@@ -110,8 +110,9 @@ public class ElevatorIOTalonFX implements ElevatorIO {
     config.Slot0 = slot0For(ElevatorConstants.GAINS);
     config.MotionMagic = motionMagicFor(ElevatorConstants.GAINS);
 
-    // The leader reads the switches straight off the CANdi over CAN, so a closed switch stops the
-    // motors without waiting on robot code. Forward (up) is the top.
+    // The leader reads the switches straight off the CANdi over CAN, so it refuses to drive toward
+    // a closed switch without waiting on robot code. It can still drive away from one. Forward
+    // (up) is the top.
     config.HardwareLimitSwitch.ForwardLimitSource = ForwardLimitSourceValue.RemoteCANdiS2;
     config.HardwareLimitSwitch.ForwardLimitRemoteSensorID = ElevatorConstants.CANDI_ID;
     config.HardwareLimitSwitch.ForwardLimitEnable = true;
@@ -186,6 +187,8 @@ public class ElevatorIOTalonFX implements ElevatorIO {
     inputs.drumRotations = drumAbsolutePosition.getValueAsDouble();
     inputs.topLimitPressed = topLimit.getValue() == ForwardLimitValue.ClosedToGround;
     inputs.bottomLimitPressed = bottomLimit.getValue() == ReverseLimitValue.ClosedToGround;
+    // Clears itself once read, so it's true for just the one loop.
+    inputs.leaderRebooted = leader.hasResetOccurred();
   }
 
   @Override

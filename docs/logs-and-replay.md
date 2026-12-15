@@ -10,6 +10,7 @@ Connect AdvantageScope to the simulator (**File > Connect to Simulator**) or ope
 | Swerve wheels | Swerve tab: `RealOutputs/SwerveStates/Measured` and `SetpointsOptimized` |
 | The elevator | Mechanism tab: `RealOutputs/Elevator/Mechanism2d` (measured height and goal, as two bars side by side) |
 | Whether the elevator knows its height | `RealOutputs/Elevator/Homed`, and the limit switches at `Elevator/BottomLimitPressed` and `TopLimitPressed` |
+| A trajectory being followed | Field tab: `RealOutputs/FollowTrajectory/Trajectory` (the whole path) and `Target` (where the robot should be now). Graph `PositionError` to see how well it keeps up |
 | Where the sim robot *really* is | Field tab, drag `RealOutputs/Sim/TruePose` onto the field and pick "Ghost" |
 | Game piece in the intake | `RealOutputs/Intake/HasPiece`, and the raw sensor at `Intake/SensorBlocked` |
 | Battery voltage and current | `RealOutputs/Sim/Battery/Volts`, `TotalCurrentAmps`, and `CurrentAmps/Drive`, `Elevator`, ... |

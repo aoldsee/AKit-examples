@@ -116,6 +116,16 @@ Odometry counts what the wheels did, not what the robot did. Anything that moves
 
 Vision is what pulls the pose back. In sim, `RealOutputs/Sim/TruePose` shows where the simulated robot really is; graph it against `RealOutputs/Odometry/Robot` to see how far odometry has drifted.
 
+## Following a trajectory
+
+`driveToPose` heads straight for one spot. A trajectory is a whole planned path: a list of samples, each giving the time, where the robot should be then, and how fast it should be moving (WPILib's `HolonomicSample`). Path planners make these; so does WPILib's spline generator, which `Autos.sCurveFrom` uses to build the "Follow S-Curve" auto.
+
+`DriveCommands.followTrajectory` follows one. Each loop it looks up the sample for the time since it started and drives at that sample's velocity, plus a push toward the sample's pose. The sample's velocity is the feedforward: if the robot were perfect, that alone would follow the path. The push is the feedback, proportional to how far off the robot is (`TRAJECTORY_TRANSLATION_KP` is 5, so 10 cm behind adds 0.5 m/s), and it covers whatever the plan didn't expect. It's the same split as kV and kP on a single motor.
+
+Two things follow from the time-based lookup. The robot chases where it *should* be now, not the nearest point on the path, so a robot that gets held up cuts toward the path ahead of it to catch up. And the command finishes when the time runs out, wherever the robot is. `DriveSimTest.followTrajectoryTracksAnSCurve` checks how close that is: in the sim the robot stays within about 5 cm of the path and finishes about 3 cm from the end. If the final spot has to be exact, run `driveToPose` after it.
+
+Paths are in field coordinates, so a path drawn for the blue side has to be flipped for red. Path planners do that when they load the path. The S-curve avoids the question by starting from wherever the robot is.
+
 ## References
 
 CTRE Phoenix 6:

@@ -39,4 +39,6 @@ Where commands live:
 
 In `DriveCommands`, `driveToPose` is a good read after `joystickDrive`. It drives to a spot on the field and finishes once it's there and stopped, so it can be awaited like `Elevator.goTo`. Read its top comment and the shape of its loop; the math in the middle is optional. The "Align to Nearest Tag While Raising Elevator" auto runs it alongside the elevator with `awaitAll`, which is how a real scoring routine gets built. Watch `DriveToPose/DistanceError` while it runs. "Score Preload at Nearest Tag" goes one step further: drive and raise the elevator together, eject, then stow.
 
+`followTrajectory` is the other way to drive somewhere: instead of heading straight for a spot, it follows a planned path on a schedule. [The drive and odometry](drive-and-odometry.md#following-a-trajectory) explains it, and the "Follow S-Curve" auto runs one.
+
 [Back to the README](../README.md)

@@ -5,8 +5,15 @@ import first.robot.subsystems.drive.DriveCommands;
 import first.robot.subsystems.elevator.Elevator;
 import first.robot.subsystems.elevator.ElevatorConstants;
 import first.robot.subsystems.intake.Intake;
+import java.util.List;
 import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.trajectory.DrivetrainSplineTrajectory;
+import org.wpilib.math.trajectory.DrivetrainSplineTrajectoryGenerator;
+import org.wpilib.math.trajectory.TrajectoryConfig;
 import org.wpilib.units.Units;
 import org.wpilib.units.measure.Time;
 
@@ -21,8 +28,9 @@ import org.wpilib.units.measure.Time;
  * for it to finish, and {@code awaitAll} runs several at once and waits for all of them. Running
  * two commands at once only works when they need different mechanisms.
  *
- * <p>PathPlanner autos would go here too, once PathPlannerLib supports Commands v3. Its AutoBuilder
- * builds v2 commands, and the v2 and v3 vendordeps can't be installed together.
+ * <p>Paths from a path planner would go here too, through DriveCommands.followTrajectory once their
+ * samples are converted to WPILib's HolonomicSample. followSCurve shows the same thing with a path
+ * WPILib generates.
  */
 public final class Autos {
   private Autos() {}
@@ -35,6 +43,11 @@ public final class Autos {
   // routine moves on from wherever the robot ended up instead of using up the rest of auto.
   private static final Time ALIGN_TIMEOUT = Units.Seconds.of(3.0);
 
+  // The S-curve's speed limits, well under the drive's top speed so there's headroom for the
+  // follower's corrections. m/s and m/s^2.
+  private static final double S_CURVE_MAX_VELOCITY = 2.5;
+  private static final double S_CURVE_MAX_ACCEL = 3.0;
+
   /** Sits still. The safe default. */
   public static Command none(Drive drive) {
     return drive.run(coroutine -> drive.stop()).named("Auto.None");
@@ -42,6 +55,27 @@ public final class Autos {
 
   public static Command driveForward(Drive drive) {
     return DriveCommands.driveFor(drive, FORWARD_1_MPS, 2.0);
+  }
+
+  /**
+   * Follows an S-curve that starts wherever the robot is: 3 m forward and 1 m to the left, ending
+   * facing the way it started. Starting from the robot's own pose means it works from any spot and
+   * on either alliance, with nothing to flip.
+   */
+  public static Command followSCurve(Drive drive) {
+    return DriveCommands.followTrajectory(drive, () -> sCurveFrom(drive.getPose()));
+  }
+
+  /**
+   * WPILib's spline generator fits a smooth curve through the start and end poses, then works out
+   * when the robot reaches each point without going over the speed and acceleration limits. The
+   * robot faces along the curve the whole way, so it turns as the path bends. Public for the drive
+   * sim test.
+   */
+  public static DrivetrainSplineTrajectory sCurveFrom(Pose2d start) {
+    var end = start.transformBy(new Transform2d(3.0, 1.0, Rotation2d.ZERO));
+    return DrivetrainSplineTrajectoryGenerator.generate(
+        start, List.of(), end, new TrajectoryConfig(S_CURVE_MAX_VELOCITY, S_CURVE_MAX_ACCEL));
   }
 
   /** Sequencing one mechanism: each step finishes before the next starts. */

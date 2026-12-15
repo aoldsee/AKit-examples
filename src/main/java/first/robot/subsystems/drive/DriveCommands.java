@@ -13,6 +13,8 @@ import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.trajectory.HolonomicSample;
+import org.wpilib.math.trajectory.Trajectory;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.math.util.MathUtil;
 import org.wpilib.system.Timer;
@@ -36,6 +38,12 @@ public final class DriveCommands {
   // error. The motion profiles do most of the work, so these only clean up what's left.
   private static final double ALIGN_DISTANCE_KP = 3.0;
   private static final double ALIGN_ANGLE_KP = 4.0;
+
+  // Trajectory feedback gains: m/s per meter of position error, rad/s per radian of heading error.
+  // The trajectory's own velocities do most of the driving; these pull the robot back onto it.
+  // At 5, a robot 10 cm behind gets an extra 0.5 m/s toward where it should be.
+  private static final double TRAJECTORY_TRANSLATION_KP = 5.0;
+  private static final double TRAJECTORY_ROTATION_KP = 5.0;
 
   // Heading controller for joystickDriveAtAngle. Rad, rad/s, rad/s^2.
   private static final double ANGLE_KP = 5.0;
@@ -314,6 +322,76 @@ public final class DriveCommands {
               drive.stop();
             })
         .named("Drive.DriveToPose");
+  }
+
+  /**
+   * Follows a trajectory, then stops. A trajectory is a list of timed samples, each saying where
+   * the robot should be at that moment and how fast it should be moving there.
+   *
+   * <p>Each loop looks up the sample for the time since the command started and drives at that
+   * sample's velocity, plus a correction toward the sample's pose. The velocity is the feedforward:
+   * on a perfect robot it would follow the path by itself. The correction is the feedback, for
+   * whatever the plan didn't predict (wheels slipping, a bump, a sagging battery). It's the same
+   * split as kV and kP on a motor, one level up.
+   *
+   * <p>It finishes when the trajectory's time runs out, wherever the robot is. A robot that fell
+   * behind ends a little short, so follow this with driveToPose if the final spot matters.
+   *
+   * <p>Any source of {@link HolonomicSample}s works: WPILib's spline generator (see
+   * Autos.followSCurve), a trajectory file, or a path planner's samples converted. Poses are field
+   * coordinates, so flipping a path for the red alliance is the source's job. The trajectory is
+   * read once, when the command starts.
+   */
+  public static Command followTrajectory(
+      Drive drive, Supplier<? extends Trajectory<? extends HolonomicSample>> trajectorySupplier) {
+    return drive
+        .run(
+            coroutine -> {
+              var trajectory = trajectorySupplier.get();
+              // The whole path, for AdvantageScope to draw on the field.
+              Logger.recordOutput(
+                  "FollowTrajectory/Trajectory",
+                  trajectory.getSamples().stream()
+                      .map(sample -> sample.pose)
+                      .toArray(Pose2d[]::new));
+
+              var timer = Timer.createStarted();
+              while (true) {
+                double time = timer.get();
+                var sample = trajectory.sampleAt(time);
+                var pose = drive.getPose();
+                Logger.recordOutput("FollowTrajectory/Target", sample.pose);
+                Logger.recordOutput(
+                    "FollowTrajectory/PositionError",
+                    pose.getTranslation().getDistance(sample.pose.getTranslation()));
+                Logger.recordOutput(
+                    "FollowTrajectory/HeadingErrorDeg",
+                    sample.pose.getRotation().minus(pose.getRotation()).getDegrees());
+                if (time >= trajectory.duration()) {
+                  break;
+                }
+                drive.runVelocity(
+                    trajectoryVelocity(pose, sample).toRobotRelative(pose.getRotation()));
+                coroutine.yield();
+              }
+              drive.stop();
+            })
+        .named("Drive.FollowTrajectory");
+  }
+
+  /**
+   * The field-relative velocity that follows {@code sample} from {@code pose}: the sample's own
+   * velocity, plus a push toward its pose proportional to how far off the robot is. Package-private
+   * for the unit tests.
+   */
+  static ChassisVelocities trajectoryVelocity(Pose2d pose, HolonomicSample sample) {
+    var positionError = sample.pose.getTranslation().minus(pose.getTranslation());
+    // minus() wraps, so 179 degrees against -179 is 2 degrees off, not 358.
+    double headingError = sample.pose.getRotation().minus(pose.getRotation()).getRadians();
+    return new ChassisVelocities(
+        sample.velocity.vx + TRAJECTORY_TRANSLATION_KP * positionError.getX(),
+        sample.velocity.vy + TRAJECTORY_TRANSLATION_KP * positionError.getY(),
+        sample.velocity.omega + TRAJECTORY_ROTATION_KP * headingError);
   }
 
   /** Drives to the spot in front of the nearest AprilTag, picked when the command starts. */

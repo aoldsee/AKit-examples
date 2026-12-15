@@ -209,6 +209,7 @@ public class RobotContainer {
   private void configureAutos() {
     autoChooser.addDefault("None", Autos.none(drive));
     autoChooser.add("Drive Forward 2 m", Autos.driveForward(drive));
+    autoChooser.add("Follow S-Curve", Autos.followSCurve(drive));
     autoChooser.add("Elevator Up, Pause, Stow", Autos.elevatorUpPauseStow(elevator));
     autoChooser.add("Align to Nearest Tag", DriveCommands.alignToNearestTag(drive));
     autoChooser.add(

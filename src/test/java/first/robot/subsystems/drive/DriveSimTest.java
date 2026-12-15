@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.ctre.phoenix6.SignalLogger;
+import first.robot.autos.Autos;
 import first.robot.field.AlignTargets;
 import first.robot.field.FieldGeometry;
 import first.robot.sim.SimWorld;
@@ -386,6 +387,52 @@ class DriveSimTest {
     // slides sideways a little (more in the sim than on real tread, which grips stiffer), and
     // odometry can't see that, so it ends a few centimeters from the truth.
     assertEquals(0.0, truth.getTranslation().getDistance(target.getTranslation()), 0.06);
+  }
+
+  @Test
+  void followTrajectoryTracksAnSCurve() throws InterruptedException {
+    var start = new Pose2d(3.0, 4.0, Rotation2d.ZERO);
+    driveSim.resetTruePose(start);
+    drive.setPose(start);
+    run(new ChassisVelocities(), 0.3);
+
+    var trajectory = Autos.sCurveFrom(start);
+    var scheduler = Scheduler.getDefault();
+    var command = DriveCommands.followTrajectory(drive, () -> trajectory);
+    scheduler.schedule(command);
+    long startNanos = System.nanoTime();
+    double worstError = 0.0;
+    while (scheduler.isScheduledOrRunning(command)
+        && System.nanoTime() - startNanos < (trajectory.duration() + 2.0) * 1e9) {
+      DriverStationSim.notifyNewData();
+      drive.periodic();
+      scheduler.run();
+      // The test's clock starts a loop before the command's, so this lags a little; fine for an
+      // upper bound on how far the robot strays.
+      double elapsed = (System.nanoTime() - startNanos) / 1e9;
+      var target = trajectory.sampleAt(elapsed).pose;
+      worstError =
+          Math.max(
+              worstError, drive.getPose().getTranslation().getDistance(target.getTranslation()));
+      Thread.sleep(20);
+    }
+    double seconds = (System.nanoTime() - startNanos) / 1e9;
+    run(new ChassisVelocities(), 0.3);
+
+    var end = trajectory.end().pose;
+    var pose = drive.getPose();
+    System.out.printf(
+        "SIMTEST followTrajectory: %.2f s planned, %.2f s taken, worst %.3f m off the path, ends"
+            + " %.3f m / %.2f deg from the end%n",
+        trajectory.duration(),
+        seconds,
+        worstError,
+        pose.getTranslation().getDistance(end.getTranslation()),
+        pose.getRotation().minus(end.getRotation()).getDegrees());
+    assertEquals(trajectory.duration(), seconds, 0.2, "finishes when the trajectory's time is up");
+    assertTrue(worstError < 0.10, "stays near the path");
+    assertEquals(0.0, pose.getTranslation().getDistance(end.getTranslation()), 0.06);
+    assertEquals(0.0, pose.getRotation().minus(end.getRotation()).getDegrees(), 3.0);
   }
 
   @Test

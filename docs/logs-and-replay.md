@@ -30,4 +30,16 @@ To replay a log:
 4. Replay writes a new log ending in `_sim.wpilog`. Its `ReplayOutputs` are what the current code decides when fed the old inputs, side by side with the original `RealOutputs`.
 5. Set `SIM_MODE` back to `Mode.SIM` afterward.
 
+## Rules for staying replayable
+
+Replay only works if the code, handed the same logged inputs, makes the same decisions. Anything a mechanism reads that didn't come through AdvantageKit is different or missing in replay, and `ReplayOutputs` drift from `RealOutputs`. These rules prevent that:
+
+- Hardware is read only in an IO class's `updateInputs`. In replay every IO is empty (`new IntakeIO() {}` in `RobotContainer`), so a mechanism that reads a sensor or motor directly gets nothing. Anything it needs becomes a field in the `@AutoLog` inputs class.
+- Everything a decision depends on comes in as an input. That covers more than sensors: NetworkTables values, files, random numbers. `VisionIOLimelight` reads the Limelight's NetworkTables entries, but it does it inside the IO, so the results are logged like any other sensor.
+- Time comes from WPILib's `Timer`. AdvantageKit reads the clock once per loop, logs it, and makes `Timer.getTimestamp()` return that value. `Timer` objects (like the one in `Intake.eject`) and `Debouncer` use it too, so they see the same times in replay as in the match. `System.nanoTime()` and `Timer.getMonotonicTimestamp()` read the computer's real clock, which in replay runs as fast as the laptop can go. Outside an IO, don't base decisions on them. Inside one they're fine if the result is logged: `PhoenixOdometryThread` stamps its samples with the monotonic clock, and the stamps go into the drive's inputs.
+- Dashboard values go through AdvantageKit's NetworkTables classes (`LoggedNetworkNumber`, `LoggedNetworkBoolean`, `LoggedNetworkChooser`). `TunableNumber` wraps a `LoggedNetworkNumber`, so a gain changed mid-run is in the log and replay applies it on the same loop. A plain NetworkTables subscriber would skip the log, and replay would only ever see its default.
+- Filtering and other processing go in the mechanism, and the IO logs the raw reading. `Intake` debounces its beam break in `periodic()` instead of in `IntakeIOTalonFX`, so the log holds the raw `Intake/SensorBlocked` and replay reruns the debounce. The IO classes do debounce their `...Connected` flags. That's still replayable, since replay reads the debounced value from the log, but a change to that debounce can't be tried out in replay.
+
+The first four rules decide whether replay reproduces the match at all. The last decides how much of the code replay can test changes to.
+
 [Back to the README](../README.md)

@@ -29,9 +29,9 @@
 - **Frame**: "Frame of Reference"; which directions count as "forward" and "left". In the **field frame** they're fixed to the field; in the **robot frame** they turn with the robot. The **driver frame** is the field frame as the driver sees it, which is flipped on red.
 - **Deadband**: a small zone around the joystick's center that counts as zero, so a stick that doesn't rest perfectly centered doesn't creep the robot.
 - **Rate limiter**: caps how fast a value can change, like how quickly the robot can speed up.
-- **Hard stop** and **soft limit**: a hard stop is the physical metal a mechanism rests against; a soft limit is a point a little before it, where the code stops so the motor never drives into the metal. A **limit switch** is a switch that closes when the mechanism reaches the end of its travel, as a backup in case the code gets it wrong.
+- **Hard stop** and **soft limit**: a hard stop is the physical metal a mechanism rests against; a soft limit is a point a little before it, where the code stops so the motor never drives into the metal. A **limit switch** is a switch that closes when the mechanism reaches the end of its travel. Here the motor controller won't drive any further toward a closed switch, a backup in case the code gets it wrong, and the elevator's bottom switch is also how it finds its height (see Homing).
 - **Carriage**: the part of an elevator that rides up and down. This robot's intake rides on it.
-- **Homing**: moving a mechanism to a known spot (here, the elevator's bottom limit switch) so the code knows where it is. The motors' own count starts from wherever they were at power-on, so it means nothing until then.
+- **Homing**: moving a mechanism to a known spot (here, the elevator's bottom limit switch) so the code knows where it is. The motors' own count starts from wherever they were at power-on, so it means nothing until then. A motor controller that reboots (in a brownout, say) starts its count over too, so when the elevator's leader Talon reports a reboot, the elevator forgets its height and finds the switch again before its next move.
 - **End effector**: whatever handles the game piece, on the end of an arm or on an elevator's carriage, like this robot's intake rollers.
 - **Beam break**: a sensor with a light beam across a gap. Anything in the gap blocks the beam, so it says whether a game piece is there.
 - **Stator** and **supply** current: stator current flows inside the motor and decides how hard it pushes; supply current is what it takes from the battery. They can be very different; see [The battery and brownouts](battery-and-brownouts.md).
@@ -46,7 +46,7 @@
 
 - **SystemCore**: the robot controller, the computer that runs this code. It replaces the roboRIO.
 - **CAN bus**: the pair of wires that connects the robot controller to motor controllers and sensors. Each device sends its readings as small messages called **status frames**, a set number of times a second.
-- **Talon FX**: the motor controller built into the Kraken motors. **CANcoder**: an angle sensor (each swerve module has one to know which way its wheel points). **Pigeon 2**: the gyro, which measures which way the robot faces. All three are made by CTRE and talk over the CAN bus.
+- **Talon FX**: the motor controller built into the Kraken motors. **CANcoder**: an angle sensor (each swerve module has one to know which way its wheel points, and a through-bore one on the elevator's drum shaft says where in its turn the drum is). **Pigeon 2**: the gyro, which measures which way the robot faces. **CANdi**: a small board for simple sensors like switches; the elevator's two limit switches plug into it, and the leader Talon reads them straight off the CAN bus. All four are made by CTRE and talk over the CAN bus.
 - **FOC** (field-oriented control): a smarter way for the Talon to drive its motor that gets more torque out of it. It needs a Phoenix Pro license.
 - **CAN FD**: a faster version of the CAN bus that carries more data per message, so devices can send readings more often.
 - **Tuner X**: CTRE's app for setting up, testing, and updating CTRE devices.
@@ -59,9 +59,9 @@
 ## Java
 
 - The `coroutine` parameter in a command is an object the command system hands in. Its methods (`yield`, `wait`, `await`) are how a command pauses. Commands that never pause still get one, and just don't use it.
-- `List<LimelightSim>`, `Supplier<Pose2d>`, and other `<...>` types are **generics**: the part in angle brackets says what kind of thing is inside. A `List<LimelightSim>` is a list of LimelightSims.
+- `List<Pose3d>`, `Supplier<Pose2d>`, and other `<...>` types are **generics**: the part in angle brackets says what kind of thing is inside. A `List<Pose3d>` (there are several in `Vision.java`) is a list of Pose3ds.
 - `DoubleSupplier` and `Supplier<Pose2d>` mean "something to call for a fresh value". They're used instead of a plain number when the value has to be read again every loop, like a joystick axis.
-- `Consumer<Pose2d>` is the other direction: something to hand a value to. `resetPose.accept(pose)` calls it with `pose`.
+- `Consumer<FeedforwardFit>` is the other direction: something to hand a value to. In `DriveCharacterization`, `onResult.accept(...)` hands the finished fit to `onResult`, which is normally a method that prints it.
 - `var elevatorSim = new ElevatorSim();` lets Java work out the type from the right-hand side.
 - `record Gains(double kP, double kD, ...)` is a small class that only holds values. Read them with `gains.kP()`. Two records are `.equals` when all their values match.
 - `switch` with `case REAL -> ...` is the newer switch: no `break` needed, and it can produce a value. The older form, `case REAL: ... break;`, also appears; there, two cases written one after the other (`case REAL: case SIM:`) share the same code.

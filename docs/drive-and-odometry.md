@@ -89,7 +89,7 @@ That's WPILib's simple rule rather than a full Kalman filter: σo is fixed, so o
 
 - A typical frame (5 tags at 4 m) has σv of about 0.008 m. With σo = 0.002 m, k = 0.002 / 0.010 = 20%.
 - After n frames, (1 − k)ⁿ of an error is left. At 90 frames a second, a real error (a bump, a slipping wheel) is down to 13% in 0.1 s (9 frames), while each frame's noise only nudges the estimate.
-- k is the same however often frames arrive, so σo has to be picked together with the frame rate. A 30 fps camera would need about 3 times the σo to correct as quickly. Two cameras that both see tags send twice the frames, so they correct twice as fast.
+- k is the same however often frames arrive, so σo has to be picked together with the frame rate. A 30 fps camera would need nearly 4 times the σo (about 0.0076 m) to correct as quickly: it gets 3 frames in that 0.1 s, so each one has to leave 0.8³ ≈ 51% of the error, which takes k ≈ 49%. Two cameras that both see tags send twice the frames, so they correct twice as fast.
 - With WPILib's default σo of 0.1 m, k would be over 90%, and the pose would jump with every frame's noise.
 
 Vision also trusts a frame less while the robot spins (see `VisionConstants.MEGATAG2_HEADING_DELAY_SECS`).
@@ -114,7 +114,7 @@ Odometry counts what the wheels did, not what the robot did. Anything that moves
 - **Wrong encoder offsets.** A module that thinks it points straight but doesn't drives slightly sideways. See `DriveCharacterization.findEncoderOffsets`.
 - **Being pushed.** Another robot shoving this one sideways moves it with the wheels sliding, not rolling.
 
-Vision is what pulls the pose back. In sim, `Sim/TruePose` shows where the simulated robot really is; graph it against `Odometry/Robot` to see how far odometry has drifted.
+Vision is what pulls the pose back. In sim, `RealOutputs/Sim/TruePose` shows where the simulated robot really is; graph it against `RealOutputs/Odometry/Robot` to see how far odometry has drifted.
 
 ## References
 
